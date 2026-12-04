@@ -1,8 +1,9 @@
 # Imports
 import streamlit as st
 import plotly.graph_objects as pltgo
-import networkx as nx
+# import networkx as nx
 import random
+import requests
 
 ###############
 # MFP project #
@@ -35,17 +36,14 @@ with left_col:
     st.subheader("Paramètres")
 
     # First two options are the food category and ingredient that the user should choose
-    category = st.selectbox("Catégorie", list(food_options), key="cat_select")
-    ingredient = st.selectbox("Ingrédient", food_options[category], key="ingr_select")
-    creativity_labels = {0: "Classique", 1: "Exotique"}
-    creativity_values = [i * 0.1 for i in range(0, 10)]
+    category = st.selectbox("Catégorie", list(get_categories()), key="cat_select")
+    ingredient = st.selectbox("Ingrédient", get_ingredients(), key="ingr_select")
 
-    def creativity_format(v):
-        if v < 0.5:
-            return "Classique"
-        if v >= 0.5:
-            return "Exotique"
-        return ""
+    creativity_labels = {0: "Classique 🎻", 1: "Exotique 🔥"}
+    creativity_values = [round(i * 0.1, 1) for i in range(0, 11)]
+
+    def creativity_format(val):
+        return creativity_labels.get(val, "")
 
     creativity = st.select_slider(
         label="Créativité",
@@ -53,7 +51,6 @@ with left_col:
         format_func=creativity_format,
         value=0.0,
     )
-
 
     # Displaying the top pairing results
     st.subheader(f"Meilleurs associations pour {ingredient}")
@@ -70,7 +67,7 @@ with left_col:
 with right_col:
 
     pairing_reactions = [
-        "Miam !",
+        "Miam miam !",
         "A consommer avec modération",
         "Drôle de choix...",
         "Un couple idéal ?",
@@ -187,7 +184,12 @@ with right_col:
     # st.plotly_chart(network, use_container_width=True)
     # st.caption(f"{len(shared)} shared molecules (in red) between {ingredient} and {selected}")
 
-# URL = st.secrets["API_URL"]
+
+############
+# CALL API #
+############
+
+# URL = st.secrets["API_URL"] # insert secrets.toml file with api url
 
 # api_params = {
 #     "island": island,
@@ -197,8 +199,6 @@ with right_col:
 #     "body_mass_g": body_mass,
 #     "sex": sex
 # }
-
-# import requests
 
 # if st.button("Predict"):
 #     response = requests.get(url=URL, params=api_params)
