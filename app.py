@@ -12,7 +12,7 @@ import plotly.graph_objects as pltgo
 st.set_page_config("Molecular Food Pairing", layout="wide")
 
 st.title("Molecular Food pairing")
-st.markdown("Vous allez être surpris ! 🌶️")
+st.markdown("Be bold! 🌶️")
 
 # Using API URL
 URL = st.secrets["API_URL"]
@@ -39,107 +39,99 @@ with left_col:
     if x is None:
         st.stop()
 
+    # Adding a slider for user's boldness
+    creativity_labels = {1: "Classic 🎻", 0: "Exotic 🔥"}
+    creativity_values = [1, 0.75, 0.5, 0.25, 0]
+
+    def creativity_format(val):
+        return creativity_labels.get(val, "")
+
+    creativity = st.select_slider(
+        label="Boldness",
+        options=creativity_values,
+        format_func=creativity_format,
+        value=0.5,
+    )
+
     # Plug 3 : top 10 paired ingredients
     pairing_api_params = dict(ingredient=x)
     pairing_response = requests.get(url=URL + "/top_pairing", params=pairing_api_params)
     top_associations = pairing_response.json()["top5"]
-    y = st.radio("Top associations", options=list(top_associations.values()), index=None)
+    top_names = list(top_associations.values())
+    y = st.radio("Top associations", options=top_names, index=None)
     if y is None:
         st.stop()
 
 with right_col:
-    st.markdown("Our graphs and results will appear here")
 
-# #     # Plug 4 : graphs for both selected ingredients
-# #     radars = call_api("/radars", x=x, y=y)
-# #     # 👉 radar 1 : radars["descriptors"]
-# #     # 👉 radar 2 : radars["molecules"]
+    pairing_reactions_eng = [
+        "Yum yum!",
+        "Enjoy responsibly",
+        "Funny choice...",
+        "A perfect match?",
+        "Grandma approves",
+        "Safe bet... or is it?",
+        "We'll have seconds",
+        "You like living dangerously",
+        "Bold... but why not?",
+        "Have you lost your mind?",
+        "Love at first bite?",
+        "Daring",
+        "Has the chef been drinking?",
+        "No judgment...",
+        "Weird, but intriguing",
+        "Your guests will talk about this for years",
+        "For flavour adventurers",
+        "Seen it all before",
+        "Experimental cuisine",
+        "We all have different tastes"
+        ]
 
-
-# ingredient = st.text_input(label="Ingredient")
-
-# # Creating a dummy dict of food options to select from
-# # This will correspond to our category and ingredient name data
-# food_options = {"viande": ["porc", "poulet", "beuf"],
-#                "poisson": ["saumon", "thon"],
-#                "boulangerie": ["pain", "croissant", "brioche"],
-#                "légumes": ["tomate", "carotte", "broccoli", "patate", "aubergine", "poivron"],
-#                "fruits": ["poire", "pomme", "litchi", "fraise"]}
-
-
-
-###############
-# LEFT COLUMN #
-###############
-
-# with left_col:
-
-#     st.subheader("Paramètres")
-
-#     # First two options are the food category and ingredient that the user should choose
-#     category = st.selectbox("Catégorie", list(food_options), key="cat_select")
-#     ingredient = st.selectbox("Ingrédient", food_options[category], key="ingr_select")
-
-#     creativity_labels = {0: "Classique 🎻", 1: "Exotique 🔥"}
-#     creativity_values = [round(i * 0.1, 1) for i in range(0, 11)]
-
-#     def creativity_format(val):
-#         return creativity_labels.get(val, "")
-
-#     creativity = st.select_slider(
-#         label="Créativité",
-#         options=creativity_values,
-#         format_func=creativity_format,
-#         value=0.0,
-#     )
-
-#     # Displaying the top pairing results
-#     st.subheader(f"Meilleurs associations pour {ingredient}")
-#     st.markdown("Our results will appear here")
-#     results = {"pairing": ["ail", "huile", "beurre"]} # Change to map the real predictions
-
-#     # Select one of the top pairings to explore in detail
-#     selected = st.radio("Explorer un appairage", results["pairing"]) # Change to get top 10 pairings
-
-# ################
-# # RIGHT COLUMN #
-# ################
-
-# with right_col:
-
-#     pairing_reactions = [
-#         "Miam miam !",
-#         "A consommer avec modération",
-#         "Drôle de choix...",
-#         "Un couple idéal ?",
-#         "Mamie approuve",
-#         "Valeur sûre, quoique...",
-#         "On en reprendrait bien",
-#         "Tu aimes prendre des risques",
-#         "Osé… mais pourquoi pas ?",
-#         "Ça va pas la tête ?",
-#         "Le coup de foudre inattendu",
-#         "Audacieux",
-#         "Le chef a bu ?",
-#         "On ne juge pas...",
-#         "Bizarre, mais intéressant",
-#         "Tes invités vont en parler longtemps",
-#         "Pour les aventuriers du goût",
-#         "Vu et revu",
-#         "Les experts sont mitigés",
-#         "À servir avec un plan B",
-#         "Cuisine expérimentale..."
-#         ]
-#     reaction = random.choice(pairing_reactions)
+    pairing_reactions_fr = [
+        "Miam miam !",
+        "A consommer avec modération",
+        "Drôle de choix...",
+        "Un couple idéal ?",
+        "Mamie approuve",
+        "Valeur sûre, quoique...",
+        "On en reprendrait bien",
+        "Tu aimes prendre des risques",
+        "Osé… mais pourquoi pas ?",
+        "Ça va pas la tête ?",
+        "Le coup de foudre inattendu",
+        "Audacieux",
+        "Le chef a bu ?",
+        "On ne juge pas...",
+        "Bizarre, mais intéressant",
+        "Tes invités vont en parler longtemps",
+        "Pour les aventuriers du goût",
+        "Vu et revu",
+        "Les experts sont mitigés",
+        "À servir avec un plan B",
+        "Cuisine expérimentale..."
+        ]
+    reaction = random.choice(pairing_reactions_eng)
 
 
-#     st.subheader(f"Vous voulez combiner {ingredient} et {selected}.\n {reaction}")
-#     n1, n2 = st.columns(2)
-#     n1.metric("Compatibilité chimique", "83%") # It must match the molecular identity in %
-#     n2.metric("Classement de l'association", "4/30") # It must correspond to the actual rank amongst top pairings
+    st.subheader(f"You want to combine {x} x {y}.\n {reaction}")
+    n1, n2 = st.columns(2)
+    n1.metric("Chemical compatibility", "NBED%") # It must match the molecular identity in %
+    n2.metric("Pairing rank", (top_names.index(y)+1), "/10")
+
+    # Plug 4 : graphs for both selected ingredients (x and y)
+    radars = ("/radars", x=x, y=y)
+
+    pair_response = requests.get(url=URL + "/categories")
+    categories = cat_response.json()["categories"]
+    category = st.selectbox("Category", categories, index=None)
+    if category is None:
+        st.stop()
+
+    # 👉 radar 1 : radars["descriptors"]
+    # 👉 radar 2 : radars["molecules"]
 
 #     # Dummy flavour profiles (to be replaced by real data)
-#     dimensions = ["Sucré", "Salé", "Amer", "Acide", "Umami", "Aromatique"]
+#     dimensions = ["Sweet", "Salty", "Bitter", "Sour", "Umami", "Aromatic"]
 #     profile_ingredient = [2, 3, 1, 4, 3, 2]
 #     profile_pairing = [1, 2, 3, 2, 4, 5]
 
@@ -239,19 +231,3 @@ with right_col:
 
     # st.plotly_chart(network, use_container_width=True)
     # st.caption(f"{len(shared)} shared molecules (in red) between {ingredient} and {selected}")
-
-
-############
-# CALL API #
-############
-
-# URL = st.secrets["API_URL"]
-
-# api_params = dict(
-#     ingredient=ingredient
-# )
-
-# if st.button("CLIQUEZ ICI"):
-#     response = requests.get(url=URL + "/top_pairing", params=api_params)
-#     st.write(response.status_code)
-#     st.write(response.json())
