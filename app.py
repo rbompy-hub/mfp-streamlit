@@ -113,24 +113,31 @@ with right_col:
     n1.metric("Chemical compatibility", "NBED%") # It must match the molecular identity in %
     n2.metric("Pairing rank", (top_associations.index(y)+1), "/10")
 
-    # Plug 4 : graphs for both selected ingredients (x and y)
-    radars_params = {"ingredient_1": x, "ingredient_2": y}
-    radar_response = requests.get(url=URL + "/radars", params=radars_params)
-    radars = radar_response.json()
 
-    # Defining descriptors radar's parameters
-    desc_radar = radars["desc_radar"]
-    desc_rad_dimensions = [i["descriptor"] for i in desc_radar]
-    profile_desc_x = [i[x] for i in desc_radar]
-    profile_desc_y = [i[y] for i in desc_radar]
+# Plug 4 : graphs for both selected ingredients (x and y)
+radars_params = {"ingredient_1": x, "ingredient_2": y}
+radar_response = requests.get(url=URL + "/radars", params=radars_params)
+radars = radar_response.json()
 
-    # Defining molecules radar's parameters
-    mol_radar = radars["mol_radar"]
-    mol_rad_dimensions = [i["pub_chem_id"] for i in mol_radar]
-    profile_mol_x = [i[x] for i in mol_radar]
-    profile_mol_y = [i[y] for i in mol_radar]
+# Defining descriptors radar's parameters
+desc_radar = radars["desc_radar"]
+desc_rad_dimensions = [i["descriptor"] for i in desc_radar]
+profile_desc_x = [i[x] for i in desc_radar]
+profile_desc_y = [i[y] for i in desc_radar]
 
-    # Displaying the descriptors radar
+# Defining molecules radar's parameters
+mol_radar = radars["mol_radar"]
+mol_rad_dimensions = [i["pub_chem_id"] for i in mol_radar]
+profile_mol_x = [i[x] for i in mol_radar]
+profile_mol_y = [i[y] for i in mol_radar]
+
+
+
+# Avoiding lack of data error message by programming a message
+if len(desc_radar) < 3:
+    st.info("Not enough chemical data to compare these two ingredients.")
+# Displaying the descriptors radar
+else:
     radar_desc = pltgo.Figure()
     radar_desc.add_trace(pltgo.Scatterpolar(
         r=profile_desc_x + [profile_desc_x[0]],
@@ -153,7 +160,11 @@ with right_col:
     st.plotly_chart(radar_desc, width="stretch")
 
 
-    # Displaying the molecules radar
+# Avoiding lack of data error message by programming a message
+if len(mol_radar) < 3:
+    st.info("Not enough chemical data to compare these two ingredients.")
+# Displaying the molecules radar
+else:
     radar_mol = pltgo.Figure()
     radar_mol.add_trace(pltgo.Scatterpolar(
         r=profile_mol_x + [profile_mol_x[0]],
