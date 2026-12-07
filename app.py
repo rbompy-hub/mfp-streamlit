@@ -3,10 +3,6 @@ import streamlit as st
 import random
 import requests
 import plotly.graph_objects as pltgo
-# from bokeh.charts import output_file, Chord
-# from bokeh.io import show
-# from bokeh.sampledata.les_mis import data
-# import networkx as nx
 
 # Page layout
 st.set_page_config("Molecular Food Pairing", layout="wide")
@@ -57,8 +53,7 @@ with left_col:
     pairing_api_params = dict(ingredient=x)
     pairing_response = requests.get(url=URL + "/top_pairing", params=pairing_api_params)
     top_associations = pairing_response.json()["top5"]
-    top_names = list(top_associations.values())
-    y = st.radio("Top associations", options=top_names, index=None)
+    y = st.radio("Top associations", options=top_associations, index=None)
     if y is None:
         st.stop()
 
@@ -116,118 +111,66 @@ with right_col:
     st.subheader(f"You want to combine {x} x {y}.\n {reaction}")
     n1, n2 = st.columns(2)
     n1.metric("Chemical compatibility", "NBED%") # It must match the molecular identity in %
-    n2.metric("Pairing rank", (top_names.index(y)+1), "/10")
+    n2.metric("Pairing rank", (top_associations.index(y)+1), "/10")
 
     # Plug 4 : graphs for both selected ingredients (x and y)
-    radars = ("/radars", x=x, y=y)
+    radars_params = {"ingredient_1": x, "ingredient_2": y}
+    radar_response = requests.get(url=URL + "/radars", params=radars_params)
+    radars = radar_response.json()
 
-    pair_response = requests.get(url=URL + "/categories")
-    categories = cat_response.json()["categories"]
-    category = st.selectbox("Category", categories, index=None)
-    if category is None:
-        st.stop()
+    # Defining descriptors radar's parameters
+    desc_radar = radars["desc_radar"]
+    desc_rad_dimensions = [i["descriptor"] for i in desc_radar]
+    profile_desc_x = [i[x] for i in desc_radar]
+    profile_desc_y = [i[y] for i in desc_radar]
 
-    # 👉 radar 1 : radars["descriptors"]
-    # 👉 radar 2 : radars["molecules"]
+    # Defining molecules radar's parameters
+    mol_radar = radars["mol_radar"]
+    mol_rad_dimensions = [i["pub_chem_id"] for i in mol_radar]
+    profile_mol_x = [i[x] for i in mol_radar]
+    profile_mol_y = [i[y] for i in mol_radar]
 
-#     # Dummy flavour profiles (to be replaced by real data)
-#     dimensions = ["Sweet", "Salty", "Bitter", "Sour", "Umami", "Aromatic"]
-#     profile_ingredient = [2, 3, 1, 4, 3, 2]
-#     profile_pairing = [1, 2, 3, 2, 4, 5]
+    # Displaying the descriptors radar
+    radar_desc = pltgo.Figure()
+    radar_desc.add_trace(pltgo.Scatterpolar(
+        r=profile_desc_x + [profile_desc_x[0]],
+        theta=desc_rad_dimensions + [desc_rad_dimensions[0]],
+        fill="toself",
+        name=x,
+    ))
+    radar_desc.add_trace(pltgo.Scatterpolar(
+        r=profile_desc_y + [profile_desc_y[0]],
+        theta=desc_rad_dimensions + [desc_rad_dimensions[0]],
+        fill="toself",
+        name=y,
+    ))
+    radar_desc.update_layout(
+        polar=dict(radialaxis=dict(visible=True)),
+        showlegend=True,
+        margin=dict(l=40, r=40, t=40, b=40),
+    )
 
-#     # Displaying the radar
-#     radar = pltgo.Figure()
-#     radar.add_trace(pltgo.Scatterpolar(
-#         r=profile_ingredient + [profile_ingredient[0]],
-#         theta=dimensions + [dimensions[0]],
-#         fill="toself",
-#         name=ingredient,
-#     ))
-#     radar.add_trace(pltgo.Scatterpolar(
-#         r=profile_pairing + [profile_pairing[0]],
-#         theta=dimensions + [dimensions[0]],
-#         fill="toself",
-#         name=selected,
-#     ))
-#     radar.update_layout(
-#         polar=dict(radialaxis=dict(visible=True, range=[0, 5])),
-#         showlegend=True,
-#         margin=dict(l=40, r=40, t=40, b=40),
-#     )
-
-#     st.plotly_chart(radar, use_container_width=True)
+    st.plotly_chart(radar_desc, width="stretch")
 
 
-#################
-# CHORD DIAGRAM #
-#################
+    # Displaying the molecules radar
+    radar_mol = pltgo.Figure()
+    radar_mol.add_trace(pltgo.Scatterpolar(
+        r=profile_mol_x + [profile_mol_x[0]],
+        theta=mol_rad_dimensions + [mol_rad_dimensions[0]],
+        fill="toself",
+        name=x,
+    ))
+    radar_mol.add_trace(pltgo.Scatterpolar(
+        r=profile_mol_y + [profile_mol_y[0]],
+        theta=mol_rad_dimensions + [mol_rad_dimensions[0]],
+        fill="toself",
+        name=y,
+    ))
+    radar_mol.update_layout(
+        polar=dict(radialaxis=dict(visible=True)),
+        showlegend=True,
+        margin=dict(l=40, r=40, t=40, b=40),
+    )
 
-# nodes_df = pd.DataFrame(data['nodes'])
-# links_df = pd.DataFrame(data['links'])
-
-# source_data = links_df.merge(nodes_df, how='left', left_on='source', right_index=True)
-# source_data = source_data.merge(nodes_df, how='left', left_on='target', right_index=True)
-# source_data = source_data[source_data["value"] > 5]
-
-# chord_from_df = Chord(source_data, source="name_x", target="name_y", value="value")
-# output_file('chord_from_df.html', mode="inline")
-# show(chord_from_df)
-
-#################
-# BELOW SECTION #
-#################
-
-    # st.markdown("**Shared molecules**")
-
-    # # Dummy molecules (to be replaced by real data)
-    # molecules_ingredient = {"linalool", "hexanal", "limonene", "eugenol", "furaneol"}
-    # molecules_pairing = {"linalool", "limonene", "vanillin", "eugenol", "geraniol"}
-    # shared = molecules_ingredient & molecules_pairing
-
-    # # Building the graph: ingredients and molecules are nodes, links connect them
-    # G = nx.Graph()
-    # for m in molecules_ingredient:
-    #     G.add_edge(ingredient, m)
-    # for m in molecules_pairing:
-    #     G.add_edge(selected, m)
-
-    # # Computing node positions
-    # pos = nx.spring_layout(G, seed=42)
-
-    # # Edges as lines
-    # edge_x, edge_y = [], []
-    # for a, b in G.edges():
-    #     edge_x += [pos[a][0], pos[b][0], None]
-    #     edge_y += [pos[a][1], pos[b][1], None]
-
-    # edges = pltgo.Scatter(x=edge_x, y=edge_y, mode="lines",
-    #                    line=dict(width=1, color="#8A90A8"), hoverinfo="none")
-
-    # # Nodes: colour and size depend on their type
-    # node_x, node_y, node_color, node_size, node_text = [], [], [], [], []
-    # for node in G.nodes():
-    #     node_x.append(pos[node][0])
-    #     node_y.append(pos[node][1])
-    #     node_text.append(node)
-    #     if node in (ingredient, selected):
-    #         node_color.append("#1F2342")
-    #         node_size.append(40)
-    #     elif node in shared:
-    #         node_color.append("#FF6B5B")
-    #         node_size.append(22)
-    #     else:
-    #         node_color.append("#4CC9F0")
-    #         node_size.append(16)
-
-    # nodes = pltgo.Scatter(x=node_x, y=node_y, mode="markers+text",
-    #                    text=node_text, textposition="top center",
-    #                    marker=dict(color=node_color, size=node_size),
-    #                    hoverinfo="text")
-
-    # network = pltgo.Figure(data=[edges, nodes])
-    # network.update_layout(showlegend=False, height=450,
-    #                       xaxis=dict(visible=False), yaxis=dict(visible=False),
-    #                       margin=dict(l=20, r=20, t=20, b=20))
-
-    # st.plotly_chart(network, use_container_width=True)
-    # st.caption(f"{len(shared)} shared molecules (in red) between {ingredient} and {selected}")
+    st.plotly_chart(radar_mol, width="stretch")
