@@ -1,13 +1,12 @@
-# Imports
+# Importing libraries and packages
 import streamlit as st
-import plotly.graph_objects as pltgo
-# import networkx as nx
 import random
 import requests
-
-###############
-# MFP project #
-###############
+import plotly.graph_objects as pltgo
+# from bokeh.charts import output_file, Chord
+# from bokeh.io import show
+# from bokeh.sampledata.les_mis import data
+# import networkx as nx
 
 # Page layout
 st.set_page_config("Molecular Food Pairing", layout="wide")
@@ -15,7 +14,49 @@ st.set_page_config("Molecular Food Pairing", layout="wide")
 st.title("Molecular Food pairing")
 st.markdown("Vous allez être surpris ! 🌶️")
 
-ingredient = st.text_input(label="Ingredient")
+# Using API URL
+URL = st.secrets["API_URL"]
+
+# # Defining a cache to avoid calling the API at each rerun
+# # @st.cache_data
+
+# Generating two columns that take 2/5 and 3/5 of the page's width
+left_col, right_col = st.columns([2, 3], gap="large")
+
+with left_col:
+    # Plug 1 : categories of ingredients (no params needed)
+    cat_response = requests.get(url=URL + "/categories")
+    categories = cat_response.json()["categories"]
+    category = st.selectbox("Category", categories, index=None)
+    if category is None:
+        st.stop()
+
+    # Plug 2 : list of ingredients
+    ingr_api_params = dict(category=category)
+    ingr_response = requests.get(url=URL + "/pick_category", params=ingr_api_params)
+    ingredients = ingr_response.json()["ingredients"]
+    x = st.selectbox("Ingredient", ingredients, index=None)
+    if x is None:
+        st.stop()
+
+    # Plug 3 : top 10 paired ingredients
+    pairing_api_params = dict(ingredient=x)
+    pairing_response = requests.get(url=URL + "/top_pairing", params=pairing_api_params)
+    top_associations = pairing_response.json()["top5"]
+    y = st.radio("Top associations", options=list(top_associations.values()), index=None)
+    if y is None:
+        st.stop()
+
+with right_col:
+    st.markdown("Our graphs and results will appear here")
+
+# #     # Plug 4 : graphs for both selected ingredients
+# #     radars = call_api("/radars", x=x, y=y)
+# #     # 👉 radar 1 : radars["descriptors"]
+# #     # 👉 radar 2 : radars["molecules"]
+
+
+# ingredient = st.text_input(label="Ingredient")
 
 # # Creating a dummy dict of food options to select from
 # # This will correspond to our category and ingredient name data
@@ -25,13 +66,11 @@ ingredient = st.text_input(label="Ingredient")
 #                "légumes": ["tomate", "carotte", "broccoli", "patate", "aubergine", "poivron"],
 #                "fruits": ["poire", "pomme", "litchi", "fraise"]}
 
-# # Generating two columns that take 2/5 and 3/5 of the page's width
-# left_col, right_col = st.columns([2, 3], gap="large")
 
 
-# ###############
-# # LEFT COLUMN #
-# ###############
+###############
+# LEFT COLUMN #
+###############
 
 # with left_col:
 
@@ -128,6 +167,21 @@ ingredient = st.text_input(label="Ingredient")
 
 
 #################
+# CHORD DIAGRAM #
+#################
+
+# nodes_df = pd.DataFrame(data['nodes'])
+# links_df = pd.DataFrame(data['links'])
+
+# source_data = links_df.merge(nodes_df, how='left', left_on='source', right_index=True)
+# source_data = source_data.merge(nodes_df, how='left', left_on='target', right_index=True)
+# source_data = source_data[source_data["value"] > 5]
+
+# chord_from_df = Chord(source_data, source="name_x", target="name_y", value="value")
+# output_file('chord_from_df.html', mode="inline")
+# show(chord_from_df)
+
+#################
 # BELOW SECTION #
 #################
 
@@ -191,13 +245,13 @@ ingredient = st.text_input(label="Ingredient")
 # CALL API #
 ############
 
-URL = st.secrets["API_URL"]
+# URL = st.secrets["API_URL"]
 
-api_params = dict(
-    ingredient=ingredient
-)
+# api_params = dict(
+#     ingredient=ingredient
+# )
 
-if st.button("CLIQUEZ ICI"):
-    response = requests.get(url=URL + "/top_pairing", params=api_params)
-    st.write(response.status_code)
-    st.write(response.json())
+# if st.button("CLIQUEZ ICI"):
+#     response = requests.get(url=URL + "/top_pairing", params=api_params)
+#     st.write(response.status_code)
+#     st.write(response.json())
