@@ -5,19 +5,21 @@ import requests
 import plotly.graph_objects as pltgo
 
 # Page layout
-st.set_page_config("Molecular Food Pairing", layout="wide")
+st.set_page_config(page_title="Molecular Food Pairing", layout="wide")
+# Diminishing the space at the top of the landing page (HTML format)
+st.markdown(
+    "<style>.block-container {padding-top: 2.5rem;}</style>",
+    unsafe_allow_html=True,
+)
 
-st.title("Molecular Food pairing")
-st.markdown("Be bold! 🌶️")
+st.title("Molecular Food pairing", text_alignment="center")
+st.markdown("Description + accroche", text_alignment="center")
 
 # Using API URL
 URL = st.secrets["API_URL"]
 
-# # Defining a cache to avoid calling the API at each rerun
-# # @st.cache_data
-
-# Generating two columns that take 2/5 and 3/5 of the page's width
-left_col, right_col = st.columns([2, 3], gap="large")
+# Generating two columns that take 1/2 and 1/2 of the page's width
+left_col, right_col = st.columns([2, 6], gap="large", vertical_alignment="center")
 
 with left_col:
     # Plug 1 : categories of ingredients (no params needed)
@@ -53,12 +55,25 @@ with left_col:
     pairing_api_params = dict(ingredient=x)
     pairing_response = requests.get(url=URL + "/top_pairing", params=pairing_api_params)
     top_associations = pairing_response.json()["top5"]
-    y = st.radio("Top associations", options=top_associations, index=None)
+    y = st.pills("Top associations", options=top_associations, selection_mode="single")
+    st.markdown(
+    """
+    <style>
+    .block-container {padding-top: 1.5rem;}
+    [data-testid="stButtonGroup"] > div {flex-wrap: wrap; overflow-x: visible;}
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
     if y is None:
         st.stop()
 
-with right_col:
+    n1, n2 = st.columns(2)
+    n1.metric("Chemical compatibility", "NBED%")
+    n2.metric("Pairing rank", f"{top_associations.index(y)+1}/10")
 
+with right_col:
+    st.space("large")
     pairing_reactions_eng = [
         "Yum yum!",
         "Enjoy responsibly",
@@ -107,81 +122,96 @@ with right_col:
         ]
     reaction = random.choice(pairing_reactions_eng)
 
+    st.subheader(f"You want to combine {x} x {y}.\n {reaction}", text_alignment="center")
 
-    st.subheader(f"You want to combine {x} x {y}.\n {reaction}")
-    n1, n2 = st.columns(2)
-    n1.metric("Chemical compatibility", "NBED%") # It must match the molecular identity in %
-    n2.metric("Pairing rank", (top_associations.index(y)+1), "/10")
+    # Plug 4 : graphs for both selected ingredients (x and y)
+    radars_params = {"ingredient_1": x, "ingredient_2": y}
+    radar_response = requests.get(url=URL + "/radars", params=radars_params)
+    radars = radar_response.json()
 
+    # Defining descriptors radar's parameters
+    desc_radar = radars["desc_radar"]
+    desc_rad_dimensions = [i["descriptor"] for i in desc_radar]
+    profile_desc_x = [i[x] for i in desc_radar]
+    profile_desc_y = [i[y] for i in desc_radar]
 
-# Plug 4 : graphs for both selected ingredients (x and y)
-radars_params = {"ingredient_1": x, "ingredient_2": y}
-radar_response = requests.get(url=URL + "/radars", params=radars_params)
-radars = radar_response.json()
+    # Defining molecules radar's parameters
+    mol_radar = radars["mol_radar"]
+    mol_rad_dimensions = [i["pub_chem_id"] for i in mol_radar]
+    profile_mol_x = [i[x] for i in mol_radar]
+    profile_mol_y = [i[y] for i in mol_radar]
 
-# Defining descriptors radar's parameters
-desc_radar = radars["desc_radar"]
-desc_rad_dimensions = [i["descriptor"] for i in desc_radar]
-profile_desc_x = [i[x] for i in desc_radar]
-profile_desc_y = [i[y] for i in desc_radar]
+    x_color = "#C44536"
+    y_color = "#2A9D8F"
 
-# Defining molecules radar's parameters
-mol_radar = radars["mol_radar"]
-mol_rad_dimensions = [i["pub_chem_id"] for i in mol_radar]
-profile_mol_x = [i[x] for i in mol_radar]
-profile_mol_y = [i[y] for i in mol_radar]
+    left_col2, right_col2 = st.columns([2, 2], gap="large")
 
+    with left_col2:
+        # Avoiding lack of data error message by programming a message
+        if len(desc_radar) < 3:
+            st.info("Not enough chemical data to compare these two ingredients.")
+        # Displaying the descriptors radar
+        else:
+            radar_desc = pltgo.Figure()
+            radar_desc.add_trace(pltgo.Scatterpolar(
+                r=profile_desc_x + [profile_desc_x[0]],
+                theta=desc_rad_dimensions + [desc_rad_dimensions[0]],
+                fill="toself",
+                name=x,
+                line_color=x_color
+            ))
+            radar_desc.add_trace(pltgo.Scatterpolar(
+                r=profile_desc_y + [profile_desc_y[0]],
+                theta=desc_rad_dimensions + [desc_rad_dimensions[0]],
+                fill="toself",
+                name=y,
+                line_color=y_color
+            ))
+            radar_desc.update_layout(
+                height=500,
+                font=dict(size=14),
+                legend=dict(font=dict(size=16)),
+                polar=dict(
+                    radialaxis=dict(visible=True, tickfont=dict(size=12)),
+                    angularaxis=dict(tickfont=dict(size=16)),             ),
+                showlegend=True,
+                margin=dict(l=80, r=80, t=80, b=80),
+            )
 
+            st.plotly_chart(radar_desc, width="stretch")
 
-# Avoiding lack of data error message by programming a message
-if len(desc_radar) < 3:
-    st.info("Not enough chemical data to compare these two ingredients.")
-# Displaying the descriptors radar
-else:
-    radar_desc = pltgo.Figure()
-    radar_desc.add_trace(pltgo.Scatterpolar(
-        r=profile_desc_x + [profile_desc_x[0]],
-        theta=desc_rad_dimensions + [desc_rad_dimensions[0]],
-        fill="toself",
-        name=x,
-    ))
-    radar_desc.add_trace(pltgo.Scatterpolar(
-        r=profile_desc_y + [profile_desc_y[0]],
-        theta=desc_rad_dimensions + [desc_rad_dimensions[0]],
-        fill="toself",
-        name=y,
-    ))
-    radar_desc.update_layout(
-        polar=dict(radialaxis=dict(visible=True)),
-        showlegend=True,
-        margin=dict(l=40, r=40, t=40, b=40),
-    )
+    with right_col2:
 
-    st.plotly_chart(radar_desc, width="stretch")
+        # Avoiding lack of data error message by programming a message
+        if len(mol_radar) < 3:
+            st.info("Not enough chemical data to compare these two ingredients.")
+        # Displaying the molecules radar
+        else:
+            radar_mol = pltgo.Figure()
+            radar_mol.add_trace(pltgo.Scatterpolar(
+                r=profile_mol_x + [profile_mol_x[0]],
+                theta=mol_rad_dimensions + [mol_rad_dimensions[0]],
+                fill="toself",
+                name=x,
+                line_color=x_color
+            ))
+            radar_mol.add_trace(pltgo.Scatterpolar(
+                r=profile_mol_y + [profile_mol_y[0]],
+                theta=mol_rad_dimensions + [mol_rad_dimensions[0]],
+                fill="toself",
+                name=y,
+                line_color=y_color
+            ))
+            radar_mol.update_layout(
+                height=500,
+                font=dict(size=14),
+                legend=dict(font=dict(size=16)),
+                polar=dict(
+                    radialaxis=dict(visible=True, tickfont=dict(size=12)),
+                    angularaxis=dict(tickfont=dict(size=16)),
+                ),
+                showlegend=True,
+                margin=dict(l=80, r=80, t=80, b=80),
+            )
 
-
-# Avoiding lack of data error message by programming a message
-if len(mol_radar) < 3:
-    st.info("Not enough chemical data to compare these two ingredients.")
-# Displaying the molecules radar
-else:
-    radar_mol = pltgo.Figure()
-    radar_mol.add_trace(pltgo.Scatterpolar(
-        r=profile_mol_x + [profile_mol_x[0]],
-        theta=mol_rad_dimensions + [mol_rad_dimensions[0]],
-        fill="toself",
-        name=x,
-    ))
-    radar_mol.add_trace(pltgo.Scatterpolar(
-        r=profile_mol_y + [profile_mol_y[0]],
-        theta=mol_rad_dimensions + [mol_rad_dimensions[0]],
-        fill="toself",
-        name=y,
-    ))
-    radar_mol.update_layout(
-        polar=dict(radialaxis=dict(visible=True)),
-        showlegend=True,
-        margin=dict(l=40, r=40, t=40, b=40),
-    )
-
-    st.plotly_chart(radar_mol, width="stretch")
+            st.plotly_chart(radar_mol, width="stretch")
