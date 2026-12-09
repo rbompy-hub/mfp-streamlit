@@ -1,0 +1,30 @@
+# Molecular Food Pairing — thème « Produit » (v2)
+# Le thème règle tous les composants natifs : polices, couleurs, rayons, bordures.
+# style.css ne sert qu'aux blocs sur mesure (en-tête, résultat, jauge, cartes).
+
+[theme]
+font = "Manrope:https://fonts.googleapis.com/css2?family=Manrope:wght@400..800&display=swap, sans-serif"
+headingFont = "'Instrument Serif':https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap, serif"
+codeFont = "'IBM Plex Mono':https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap, monospace"
+baseRadius = "0.6rem"
+showWidgetBorder = true
+
+[theme.light]
+primaryColor = "#E4572E"              # corail : action, sélection, slider
+backgroundColor = "#FAFAF8"           # blanc cassé neutre
+secondaryBackgroundColor = "#F1F1ED"  # fond des champs et menus
+textColor = "#16181D"                 # presque noir
+borderColor = "#E3E3DE"
+linkColor = "#E4572E"
+redColor = "#E4572E"
+blueColor = "#3B5BDB"
+
+[theme.dark]
+primaryColor = "#F2704A"
+backgroundColor = "#0F1115"           # anthracite, pas noir pur
+secondaryBackgroundColor = "#1A1D23"
+textColor = "#E9EBEF"
+borderColor = "#2A2E36"
+linkColor = "#F2704A"
+redColor = "#F2704A"
+blueColor = "#6D8BFF"

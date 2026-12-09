@@ -1,0 +1,318 @@
+/* =====================================================================
+   MOLECULAR FOOD PAIRING — style « Produit » (v2)
+   ---------------------------------------------------------------------
+   - Le thème (config.toml) gère les composants Streamlit natifs.
+   - Ce fichier ne cible que nos classes .mfp-* et les classes .st-key-*
+     générées par les clés : robuste aux mises à jour de Streamlit.
+   - Aucune couleur de texte/fond en dur : surfaces et filets dérivent de
+     currentColor, donc le mode sombre fonctionne automatiquement.
+   ===================================================================== */
+
+/* ---------- 1. Tokens ---------- */
+:root {
+  --accent: #E8603A;                 /* corail : ingrédient 1 + actions */
+  --x: #E8603A;
+  --y: #4F6BE8;                      /* indigo : ingrédient 2 */
+  --surface: color-mix(in srgb, currentColor 3.5%, transparent);
+  --surface-2: color-mix(in srgb, currentColor 7%, transparent);
+  --line: color-mix(in srgb, currentColor 11%, transparent);
+  --muted: color-mix(in srgb, currentColor 58%, transparent);
+  --display: 'Instrument Serif', Georgia, serif;
+  --sans: 'Manrope', system-ui, sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --radius: 18px;
+  --ease: cubic-bezier(.2, .7, .2, 1);
+}
+
+/* ---------- 2. En-tête ---------- */
+.mfp-head {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding-bottom: 1.2rem;
+  border-bottom: 1px solid var(--line);
+  animation: mfp-in .6s var(--ease) both;
+}
+/* Logo : deux cercles qui se chevauchent, en CSS pur */
+.mfp-logo { display: flex; flex-shrink: 0; }
+.mfp-logo i { width: 30px; height: 30px; border-radius: 50%; opacity: .9; }
+.mfp-logo .c1 { background: var(--x); }
+.mfp-logo .c2 { background: var(--y); margin-left: -11px; }
+.mfp-brand {
+  font-family: var(--sans);
+  font-weight: 800;
+  font-size: 1.35rem;
+  letter-spacing: -.02em;
+  margin: 0;
+  line-height: 1.1;
+}
+.mfp-tagline {
+  font-family: var(--sans);
+  font-size: .92rem;
+  color: var(--muted);
+  margin: .15rem 0 0;
+}
+
+/* ---------- 3. Panneau de réglages (colonne gauche) ---------- */
+.st-key-panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 1.5rem 1.4rem;
+}
+.mfp-panel-title {
+  font-family: var(--sans);
+  font-weight: 700;
+  font-size: 1.05rem;
+  margin: 0;
+}
+.mfp-panel-sub {
+  font-size: .85rem;
+  color: var(--muted);
+  margin: .2rem 0 0;
+}
+.mfp-hint {
+  font-size: .88rem;
+  color: var(--muted);
+  margin: 0;
+  padding: .8rem 1rem;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+}
+
+/* Partenaires suggérés : pills légèrement soulevées au survol */
+.st-key-partners button { transition: transform .18s var(--ease); }
+.st-key-partners button:hover { transform: translateY(-2px); }
+
+/* Bouton « Surprends-moi » : bouton secondaire, accent au survol */
+.st-key-surprise button { transition: transform .18s var(--ease), border-color .18s var(--ease); }
+.st-key-surprise button:hover { transform: translateY(-2px); }
+
+/* ---------- 4. Résultat principal ---------- */
+.mfp-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 1.5rem 3rem;
+  padding: 0 0 1.4rem;
+}
+.mfp-eyebrow {
+  font-family: var(--mono);
+  font-size: .72rem;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 0 0 .5rem;
+}
+.mfp-pair {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: clamp(2.6rem, 5.4vw, 5rem);
+  line-height: 1;
+  letter-spacing: -.01em;
+  margin: 0 0 .7rem;
+  padding: 0;
+  animation: mfp-in .55s var(--ease) both;
+}
+.mfp-pair .x { color: var(--x); }
+.mfp-pair .y { color: var(--y); }
+.mfp-pair .and { font-style: italic; color: var(--muted); margin: 0 .2em; font-size: .7em; }
+.mfp-pair.is-empty { color: var(--muted); font-style: italic; font-size: clamp(2rem, 3.6vw, 3.4rem); }
+.mfp-reaction {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  font-size: 1rem;
+  font-weight: 600;
+  padding: .45rem .9rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  margin: 0;
+  animation: mfp-in .55s .08s var(--ease) both;
+}
+
+/* Photos des ingrédients : deux ronds qui se chevauchent, comme le logo */
+.mfp-photos { display: flex; margin: 0 0 1rem; }
+.mfp-photos .ph {
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  font-size: 2.4rem;
+  background: var(--surface-2);
+  animation: mfp-in .5s var(--ease) both;
+}
+.mfp-photos .ph.x { border: 3px solid var(--x); }
+.mfp-photos .ph.y { border: 3px solid var(--y); margin-left: -22px; }
+.mfp-photos img { width: 100%; height: 100%; object-fit: cover; }
+
+/* Jauge circulaire de compatibilité (CSS pur) */
+.mfp-gauge {
+  position: relative;
+  width: 168px;
+  height: 168px;
+  animation: mfp-in .55s .12s var(--ease) both;
+}
+/* Anneau dessiné par un dégradé conique : --p = pourcentage rempli (défini dans app.py) */
+.mfp-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(var(--accent) calc(var(--p) * 1%), var(--line) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 11px), #000 calc(100% - 10px));
+          mask: radial-gradient(farthest-side, transparent calc(100% - 11px), #000 calc(100% - 10px));
+}
+.mfp-gauge-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.mfp-gauge-num {
+  font-family: var(--sans);
+  font-weight: 800;
+  font-size: 2.1rem;
+  letter-spacing: -.03em;
+  line-height: 1;
+}
+.mfp-gauge-num small { font-size: .5em; font-weight: 600; }
+.mfp-gauge-label {
+  font-size: .72rem;
+  color: var(--muted);
+  margin-top: .3rem;
+  max-width: 7rem;
+  line-height: 1.3;
+  cursor: help;
+}
+
+/* ---------- 5. Indicateurs ---------- */
+.mfp-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .9rem;
+  margin: 0 0 1rem;
+  padding: 0;
+}
+.mfp-kpi {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 1rem 1.1rem;
+  transition: transform .2s var(--ease), border-color .2s var(--ease);
+}
+.mfp-kpi:hover { transform: translateY(-2px); border-color: color-mix(in srgb, currentColor 22%, transparent); }
+.mfp-kpi dt {
+  font-size: .78rem;
+  font-weight: 600;
+  color: var(--muted);
+  margin: 0 0 .35rem;
+}
+.mfp-kpi dd {
+  font-family: var(--sans);
+  font-weight: 800;
+  font-size: 1.55rem;
+  letter-spacing: -.02em;
+  line-height: 1.15;
+  margin: 0;
+}
+.mfp-kpi dd small {
+  display: block;
+  font-weight: 500;
+  font-size: .78rem;
+  letter-spacing: 0;
+  color: var(--muted);
+  margin-top: .2rem;
+}
+.mfp-badge {
+  display: inline-block;
+  font-size: 1rem;
+  font-weight: 700;
+  padding: .25rem .7rem;
+  border-radius: 999px;
+}
+.mfp-badge.classique { color: var(--y); background: color-mix(in srgb, var(--y) 14%, transparent); }
+.mfp-badge.audacieuse { color: var(--x); background: color-mix(in srgb, var(--x) 14%, transparent); }
+
+/* Notes communes */
+.mfp-notes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .45rem;
+  margin: 0 0 1.2rem;
+}
+.mfp-notes b {
+  font-size: .78rem;
+  font-weight: 600;
+  color: var(--muted);
+  margin-right: .3rem;
+}
+.mfp-notes span {
+  font-size: .85rem;
+  font-weight: 600;
+  padding: .3rem .75rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+}
+
+/* ---------- 6. Cartes des radars ---------- */
+.st-key-card_desc,
+.st-key-card_mol {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 1.1rem 1.2rem .4rem;
+}
+.mfp-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0;
+}
+.mfp-card-head strong { font-size: 1rem; font-weight: 700; }
+.mfp-legend {
+  display: flex;
+  gap: .9rem;
+  font-size: .78rem;
+  color: var(--muted);
+}
+.mfp-legend i {
+  display: inline-block;
+  width: .6rem; height: .6rem;
+  border-radius: 50%;
+  margin-right: .35rem;
+}
+.mfp-legend .dx { background: var(--x); }
+.mfp-legend .dy { background: var(--y); }
+
+/* ---------- 7. Mouvement ---------- */
+@keyframes mfp-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mfp-head, .mfp-pair, .mfp-reaction, .mfp-gauge, .mfp-photos .ph { animation: none; }
+  .mfp-kpi, .st-key-partners button, .st-key-surprise button { transition: none; }
+}
+
+/* ---------- 8. Tablette ---------- */
+@media (max-width: 1100px) {
+  .mfp-gauge { width: 140px; height: 140px; }
+  .mfp-gauge-num { font-size: 1.7rem; }
+}
+
+/* ---------- 9. Mobile ---------- */
+@media (max-width: 640px) {
+  .mfp-tagline { display: none; }
+  .mfp-hero { grid-template-columns: 1fr; justify-items: start; }
+  .mfp-kpis { grid-template-columns: 1fr; }
+  .st-key-panel { padding: 1.2rem 1rem; }
+  .mfp-gauge { width: 130px; height: 130px; }
+  .mfp-photos .ph { width: 68px; height: 68px; }
+}
