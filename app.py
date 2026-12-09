@@ -152,24 +152,41 @@ def make_radar(dimensions, profile_x, profile_y, name_x, name_y):
     return radar
 
 
+# - Deux listes de partenaires :
+# - "Proches" : ingrédients les plus proches chimiquement (/top_pairing, le modèle de similarité)
+# - "Exotiques" : chimiquement compatibles mais rarement cuisinés ensemble (/exotic_pairings)
+MODES = ["Proches", "Exotiques"]
+
+
+def get_partners(ingredient, mode):
+    # - Renvoie la liste des partenaires suggérés (noms) pour un ingrédient et un mode
+    if mode == "Exotiques":
+        data = call_api("/exotic_pairings", ingredient=ingredient, k=10)
+        return [p["ingredient"] for p in data["exotic_pairings"]] if data else []
+    data = call_api("/top_pairing", ingredient=ingredient)
+    return data["top5"] if data else []
+
+
 def surprise_me():
     # - Bouton "Surprends-moi" : tire au hasard une catégorie, un ingrédient et un partenaire,
     # - puis pré-remplit les widgets via st.session_state (exécuté AVANT le rerun)
+    # - En mode Exotiques, beaucoup d'ingrédients n'ont aucun accord exotique : on réessaie
     cat_data = call_api("/categories")
     if not cat_data:
         return
-    random_category = random.choice(cat_data["categories"])
-    ingr_data = call_api("/pick_category", category=random_category)
-    if not ingr_data or not ingr_data["ingredients"]:
-        return
-    random_x = random.choice(ingr_data["ingredients"])
-    current_alpha = st.session_state.get("alpha", 0.5)
-    pairing_data = call_api("/top_pairing", ingredient=random_x, alpha=current_alpha)
-    if not pairing_data or not pairing_data["top5"]:
-        return
-    st.session_state["category"] = random_category
-    st.session_state[f"ingredient_{random_category}"] = random_x
-    st.session_state[f"partner_{random_x}_{current_alpha}"] = random.choice(pairing_data["top5"])
+    mode = st.session_state.get("mode", MODES[0])
+    for _ in range(15):
+        random_category = random.choice(cat_data["categories"])
+        ingr_data = call_api("/pick_category", category=random_category)
+        if not ingr_data or not ingr_data["ingredients"]:
+            continue
+        random_x = random.choice(ingr_data["ingredients"])
+        partners = get_partners(random_x, mode)
+        if partners:
+            st.session_state["category"] = random_category
+            st.session_state[f"ingredient_{random_category}"] = random_x
+            st.session_state[f"partner_{random_x}_{mode}"] = random.choice(partners)
+            return
 
 
 # Generating two columns that take 1/4 and 3/4 of the page's width
@@ -212,45 +229,40 @@ with left_col:
             disabled=category is None,
         )
 
-        # Plug 3: top 10 paired ingredients
-        # - alpha proche de 1 = classique, proche de 0 = exotique : "Classique" à gauche, "Audacieux" à droite
-        alpha_labels = {0.2: "Classique", 0.8: "Audacieux"}
-        alpha_values = [0.2, 0.5, 0.8]
-
-        def creativity_format(val):
-            return alpha_labels.get(val, "")
-
-        # Defining alpha slider that will compute weights of mols against weights of desc
-        alpha = st.select_slider(
-            label="Audace",
-            options=alpha_values,
-            format_func=creativity_format,
-            value=0.5,
-            key="alpha",
+        # Plug 3: top 10 paired ingredients (voir MODES)
+        mode = st.radio(
+            "Type d'accord",
+            MODES,
+            index=0,
+            key="mode",
+            horizontal=True,
+            captions=["Le plus de molécules communes", "Compatibles mais rares en cuisine"],
         )
 
-        # Displaying buttons with top associated ingredients
-        top_associations = []
-        if x:
-            pairing_data = call_api("/top_pairing", ingredient=x, alpha=alpha)
-            top_associations = pairing_data["top5"] if pairing_data else []
+        # Displaying buttons with suggested partners
+        top_associations = get_partners(x, mode) if x else []
 
         # - Conteneur à clé autour des pills : style.css le cible avec .st-key-partners
         with st.container(key="partners"):
             if top_associations:
-                # - La clé dépend de x et d'alpha : un nouveau top 10 repart sans sélection
+                # - La clé dépend de x et du mode : une nouvelle liste repart sans sélection
                 y = st.pills(
                     "Partenaires suggérés",
                     options=top_associations,
                     selection_mode="single",
-                    key=f"partner_{x}_{alpha}",
+                    key=f"partner_{x}_{mode}",
                     format_func=lambda i: fr(i, FR_INGREDIENTS),
                 )
             else:
                 # - État vide des pills : un encart en pointillés à la place des boutons
                 y = None
-                hint = ("Aucun partenaire trouvé pour cet ingrédient." if x
-                        else "Les 10 meilleurs partenaires de ton ingrédient apparaîtront ici.")
+                if x and mode == "Exotiques":
+                    hint = ("Aucun accord exotique pour cet ingrédient : il est trop rare dans "
+                            "nos recettes pour savoir ce qui est inhabituel.")
+                elif x:
+                    hint = "Aucun partenaire trouvé pour cet ingrédient."
+                else:
+                    hint = "Les 10 meilleurs partenaires de ton ingrédient apparaîtront ici."
                 st.html(f'<p class="mfp-hint">{hint}</p>')
 
         # - Bouton secondaire, à clé pour l'effet de survol
@@ -267,19 +279,28 @@ with right_col:
     # - Indicateur de chargement pendant les appels API du couple
     with st.spinner("Analyse des molécules…"):
         # Plug 4: chemical compatibility score of the ingredients pair
-        compat = call_api("/chem_compatibility_score", ingredient_1=x, ingredient_2=y, alpha=alpha) if ready else None
+        # - Sans alpha : l'API utilise les meilleurs paramètres trouvés à l'entraînement
+        compat = call_api("/chem_compatibility_score", ingredient_1=x, ingredient_2=y) if ready else None
 
-        # Plug 5: classic or exotic pair (NPMI > 0 : classic, < 0 : exotic)
+        # Plug 5: classic or exotic pair
+        # - /exotic renvoie : compatibility, familiarity, exotic_score, quadrant, description,
+        # - recipes_together, expected_together
         exotic = call_api("/exotic", ingredient_1=x, ingredient_2=y) if ready else None
-        npmi_score = exotic["npmi_score"] if exotic else None
+        quadrant = exotic["quadrant"] if exotic else None
 
         # Plug 6: graphs for both selected ingredients (x and y)
         radars = call_api("/radars", ingredient_1=x, ingredient_2=y) if ready else None
 
-    if npmi_score is None:
-        pairing_style = "—"
-    else:
-        pairing_style = "Classique" if npmi_score > 0 else "Exotique"
+    # - Quadrant de l'API -> libellé affiché et classe CSS du badge (.classique / .audacieuse)
+    QUADRANT_STYLE = {
+        "classic": ("Classique", "classique"),
+        "cultural": ("Habitude culturelle", "classique"),
+        "exotic": ("Exotique", "audacieuse"),
+        "unlikely": ("Improbable", "audacieuse"),
+        "neutral": ("Neutre", ""),
+        "untested": ("Non testé", ""),
+    }
+    pairing_style, badge_class = QUADRANT_STYLE.get(quadrant, ("—", ""))
 
     pairing_reactions_classic = [
         "Miam miam !",
@@ -344,7 +365,8 @@ with right_col:
     shared_mol = [i["pub_chem_id"] for i in mol_radar if i[x] > 0 and i[y] > 0]
 
     # - Réaction : tirage "fixe" pour un même couple, elle ne change plus à chaque clic
-    is_bold = npmi_score is not None and npmi_score < 0
+    # - Réactions "audacieuses" pour les paires exotiques ou improbables
+    is_bold = quadrant in ("exotic", "unlikely")
     if ready:
         reactions = pairing_reactions_exotic if is_bold else pairing_reactions_classic
         reaction = random.Random(f"{x}-{y}").choice(reactions)
@@ -383,11 +405,16 @@ with right_col:
     # Defining metrics to display
     # - Trois indicateurs en cartes : rang, style, pont moléculaire
     rank = f"{top_associations.index(y) + 1}e<small>parmi les partenaires suggérés</small>" if ready else "—"
-    if npmi_score is None:
+    if exotic is None:
         style_html = "—"
     else:
-        style_html = (f'<span class="mfp-badge {pairing_style.lower()}">{esc(pairing_style)}</span>'
-                      f'<small>{"rare dans les recettes" if is_bold else "fréquent dans les recettes"}</small>')
+        together = exotic["recipes_together"]
+        detail = f'{together} recette{"s" if together > 1 else ""} ensemble'
+        if exotic["exotic_score"] is not None:
+            # - score exotique = compatibilité chimique - familiarité dans les recettes (-100 à +100)
+            detail += f' · score exotique {exotic["exotic_score"]:+.0f}'
+        style_html = (f'<span class="mfp-badge {badge_class}" title="{esc(exotic["description"])}">'
+                      f'{esc(pairing_style)}</span><small>{esc(detail)}</small>')
     tier = (f"{esc(compat['tier'])}<small>score {fr_number(compat['raw_score'], 2)}</small>"
             if compat else "—")
     st.html(
