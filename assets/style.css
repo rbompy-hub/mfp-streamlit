@@ -41,7 +41,7 @@
 .mfp-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 2rem;
   padding-bottom: 1.1rem;
   border-bottom: 1px solid var(--line);
@@ -68,14 +68,16 @@
 }
 .mfp-brand span { font-weight: 400; color: var(--muted); }
 
-/* Accroche : discrète, alignée à droite, sur une seule ligne */
+/* Accroche : discrète, après le titre, séparée par un fin trait vertical */
 .mfp-tagline {
   font-family: var(--sans);
-  font-size: .9rem;
+  font-size: .85rem;
   color: var(--muted);
-  text-align: right;
-  white-space: nowrap;     /* interdit le retour à la ligne */
+  text-align: left;
+  white-space: nowrap;
   margin: 0;
+  padding-left: 1.5rem;
+  border-left: 1px solid var(--line);
 }
 
 /* En-tête fixe : collé en haut de la fenêtre, fond flouté (effet « verre dépoli ») */
@@ -180,18 +182,6 @@
   margin: 0 .25em;
 }
 .mfp-pair.is-empty { color: var(--muted); font-style: italic; font-size: clamp(2rem, 3.6vw, 3.4rem); }
-.mfp-reaction {
-  display: inline-flex;
-  align-items: center;
-  gap: .5rem;
-  font-size: 1rem;
-  font-weight: 600;
-  padding: .45rem .9rem;
-  border-radius: 999px;
-  background: var(--surface-2);
-  margin: 0;
-  animation: mfp-in .55s .08s var(--ease) both;
-}
 
 /* Rang du partenaire : grand chiffre + libellé */
 .mfp-rank {
@@ -210,45 +200,6 @@
 }
 .mfp-rank-num sup { font-size: .38em; line-height: 0; }
 .mfp-rank-label { font-size: .8rem; color: var(--muted); margin-top: .4rem; }
-
-/* Carte Association : anneau à gauche, « Top X % » à droite */
-.mfp-compat { display: flex; align-items: center; gap: .9rem; }
-/* Carte Association : anneau (calque du fond) + pourcentage (calque du dessus), superposés */
-.mfp-ring-wrap {
-  position: relative;
-  flex-shrink: 0;
-  width: 64px;
-  height: 64px;
-}
-.mfp-mini-ring {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: conic-gradient(var(--accent) calc(var(--p) * 1%), var(--line) 0);
-  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5px));
-          mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5px));
-}
-.mfp-ring-num {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  font-size: .7rem;
-  font-weight: 700;
-  letter-spacing: -.01em;
-}
-
-/* Carte Style : icône dans un rond de la taille de l'anneau de compatibilité */
-.mfp-style { display: flex; align-items: center; gap: .9rem; }
-.mfp-style-icon {
-  flex-shrink: 0;
-  width: 64px;
-  height: 64px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  font-size: 2.6rem;
-}
 
 /* ---------- 5. Indicateurs ---------- */
 .mfp-kpis {
@@ -281,7 +232,7 @@
   margin: 0;
 }
 .mfp-kpi-value small {
-  display: block;            /* « Top 37 % » passe sous le chiffre */
+  display: block;            /* score exotique, sous la pastille de la carte Style */
   font-weight: 500;
   font-size: .78rem;
   letter-spacing: 0;
@@ -294,9 +245,49 @@
   font-weight: 700;
   padding: .25rem .7rem;
   border-radius: 999px;
+  background: var(--surface-2);   /* fond neutre par défaut (quadrants neutre / non testé) */
 }
 .mfp-badge.classique { color: var(--y); background: color-mix(in srgb, var(--y) 14%, transparent); }
 .mfp-badge.audacieuse { color: var(--x); background: color-mix(in srgb, var(--x) 14%, transparent); }
+
+/* Carte Association : anneau à gauche, « Top X % » à droite */
+.mfp-compat { display: flex; align-items: center; gap: .9rem; }
+/* Carte Association : anneau (calque du fond) + pourcentage (calque du dessus), superposés */
+.mfp-ring-wrap {
+  position: relative;
+  flex-shrink: 0;
+  width: 64px;
+  height: 64px;
+}
+.mfp-mini-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(var(--accent) calc(var(--p) * 1%), var(--line) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5px));
+          mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5px));
+}
+.mfp-ring-num {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: .7rem;
+  font-weight: 700;
+  letter-spacing: -.01em;
+}
+
+/* Carte Style : icône seule, de la taille de l'anneau de compatibilité */
+.mfp-style { display: flex; align-items: center; gap: .9rem; }
+.mfp-style-icon {
+  flex-shrink: 0;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 2.6rem;
+}
 
 /* Puces du pont moléculaire : 4 ronds, remplis en corail selon le niveau */
 .mfp-dots {
@@ -381,7 +372,7 @@
   to   { opacity: 1; transform: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .mfp-head, .mfp-pair, .mfp-reaction, .mfp-rank { animation: none; }
+  .mfp-head, .mfp-pair, .mfp-rank { animation: none; }
   .mfp-kpi, .st-key-partners button, .st-key-surprise button { transition: none; }
 }
 

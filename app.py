@@ -22,13 +22,13 @@ st.set_page_config(page_title="Molecular Food Pairing", page_icon=str(LOGO_PATH)
 # - Elle ne cible que nos classes .mfp-* et les classes .st-key-* générées par les clés
 st.html(f"<style>{(APP_DIR / 'assets' / 'style.css').read_text(encoding='utf-8')}</style>")
 
-# - En-tête : logo + nom de l'app à gauche, accroche à droite
+# - En-tête : logo + nom de l'app à gauche, accroche juste après
 with st.container(key="header"):
     st.html(
         f"""
         <header class="mfp-head">
         <div class="mfp-brandline">
-            <img class="mfp-logo" src="data:image/png;base64,{LOGO_B64}" alt="olecular Food Pairing">
+            <img class="mfp-logo" src="data:image/png;base64,{LOGO_B64}" alt="M">
             <p class="mfp-brand"><span>olecular</span> Food Pairing</p>
         </div>
         <p class="mfp-tagline">Les accords d'ingrédients expliqués par leurs notes aromatiques et leurs molécules communes.</p>
@@ -92,19 +92,6 @@ def call_api(route, **params):
     try:
         return fetch_api(route, **params)
     except (requests.RequestException, ValueError):
-        return None
-
-# - Image de l'ingrédient via l'API publique de Wikipédia (gratuite, sans clé), mise en cache 24 h
-@st.cache_data(ttl=86400, show_spinner=False)
-def ingredient_image(name):
-    try:
-        r = requests.get(
-            f"https://en.wikipedia.org/api/rest_v1/page/summary/{name.replace(' ', '_')}",
-            headers={"User-Agent": "MolecularFoodPairing/1.0"},
-            timeout=10,
-        )
-        return r.json().get("thumbnail", {}).get("source") if r.ok else None
-    except requests.RequestException:
         return None
 
 # - Réglages des graphiques Plotly : pas de barre d'outils, pas de zoom (indispensable sur mobile pour scroller)
@@ -211,6 +198,9 @@ with left_col:
         # - On tape quelques lettres : la liste se filtre et propose les ingrédients correspondants
         ingr_data = call_api("/ingredients")
         ingredients = ingr_data["ingredients"] if ingr_data else []
+        # - API injoignable (ex. démarrage à froid) : on prévient au lieu d'afficher une liste vide
+        if ingr_data is None:
+            st.error("Impossible de charger les ingrédients. Réessaie dans quelques secondes.")
         x = st.selectbox(
             "Ingrédient",
             ingredients,
@@ -279,60 +269,14 @@ with right_col:
         # Plug 5: graphs for both selected ingredients (x and y)
         radars = call_api("/radars", ingredient_1=x, ingredient_2=y) if ready else None
 
-    # - Quadrant de l'API -> libellé affiché et classe CSS du badge (.classique / .audacieuse)
-    QUADRANT_STYLE = {
-        "classic": ("Classique", "classique"),
-        "cultural": ("Habitude culturelle", "classique"),
-        "exotic": ("Exotique", "audacieuse"),
-        "unlikely": ("Improbable", "audacieuse"),
-        "neutral": ("Neutre", ""),
-        "untested": ("Non testé", ""),
+    # - Quadrant de l'API -> classe CSS du badge (.classique / .audacieuse ; sans classe = couleur neutre)
+    QUADRANT_CLASS = {
+        "classic": "classique",
+        "cultural": "classique",
+        "exotic": "audacieuse",
+        "unlikely": "audacieuse",
     }
-    pairing_style, badge_class = QUADRANT_STYLE.get(quadrant, ("—", ""))
-
-    pairing_reactions_classic = [
-        "Miam miam !",
-        "Un couple idéal",
-        "Mamie approuve",
-        "Valeur sûre, quoique...",
-        "On en reprendrait bien",
-        "Vu et revu",
-        "Un duo intemporel",
-        "On ne change pas une équipe qui gagne",
-        "Tout droit sorti d'un livre de recettes",
-        "Les classiques ne meurent jamais",
-        "Tes invités se sentiront comme à la maison",
-        "Validé par le chef",
-        "Testé, approuvé, délicieux",
-        "Pas de surprise, que du plaisir",
-        "Ça plaira à tout le monde",
-        "Difficile de se tromper",
-        "Ils étaient faits l'un pour l'autre",
-        "Un mariage de raison... et de saveurs",
-        "Comme au bon vieux temps",
-        "La tradition a du bon",
-    ]
-
-    pairing_reactions_exotic = [
-        "À consommer avec modération",
-        "Drôle de choix...",
-        "Tu aimes prendre des risques",
-        "Osé… mais pourquoi pas ?",
-        "Ça va pas la tête ?",
-        "Le coup de foudre inattendu",
-        "Audacieux",
-        "Le chef a bu ?",
-        "On ne juge pas...",
-        "Bizarre, mais intéressant",
-        "Tes invités vont en parler longtemps",
-        "Pour les aventuriers du goût",
-        "Les experts sont mitigés",
-        "Cuisine expérimentale...",
-        "Mamie s'étouffe",
-        "On a frôlé la catastrophe",
-        "Tes papilles ne l'ont pas vu venir",
-        "Hors des sentiers battus",
-    ]
+    badge_class = QUADRANT_CLASS.get(quadrant, "")
 
     # Defining descriptors radar's parameters
     # - Listes vides tant que le couple n'est pas choisi : make_radar dessine alors un radar vide
@@ -351,42 +295,33 @@ with right_col:
     shared_desc = [fr(i["descriptor"], FR_DESCRIPTORS) for i in desc_radar if i[x] > 0 and i[y] > 0]
     shared_mol = [i["pub_chem_id"] for i in mol_radar if i[x] > 0 and i[y] > 0]
 
-    # - Réaction : tirage "fixe" pour un même couple, elle ne change plus à chaque clic
-    # - Réactions "audacieuses" pour les paires exotiques ou improbables
-    is_bold = quadrant in ("exotic", "unlikely")
-    if ready:
-        reactions = pairing_reactions_exotic if is_bold else pairing_reactions_classic
-        reaction = random.Random(f"{x}-{y}").choice(reactions)
-
     # - Résultat principal : le couple en grand à gauche, le rang du partenaire à droite
     rank_n = top_associations.index(y) + 1 if ready else None
     percentile = compat["percentile"] if compat else None
 
     if ready:
-        icon = "🔥" if is_bold else "🎻"
         pair_html = (f'<p class="mfp-eyebrow">Ton accord</p>'
                      f'<h2 class="mfp-pair"><span class="x">{esc(fx)}</span><span class="and">&amp;</span>'
                      f'<span class="y">{esc(fy)}</span></h2>')
-#                     f'<p class="mfp-reaction">{icon} {esc(reaction)}</p>')
     else:
         pair_html = ('<p class="mfp-eyebrow">Aucun accord sélectionné</p>'
                      '<h2 class="mfp-pair is-empty">Quel ingrédient veux-tu sublimer ?</h2>')
 
-    # - À droite du titre : le rang en grand + une rangée de 5 points, celui du partenaire mis en avant
-    rank_num = ordinal(rank_n) if rank_n else "—"
+    # - À droite du titre : le rang en grand, affiché seulement quand l'accord est choisi
+    rank_html = (f'<div class="mfp-rank">'
+                 f'<span class="mfp-rank-num">{ordinal(rank_n)}</span>'
+                 f'<span class="mfp-rank-label">sur {len(top_associations)} associations suggérées</span>'
+                 f'</div>' if rank_n else "")
     st.html(
         f"""
         <section class="mfp-hero">
           <div>{pair_html}</div>
-          <div class="mfp-rank">
-            <span class="mfp-rank-num">{rank_num}</span>
-            <span class="mfp-rank-label">sur 5 associations suggérées</span>
-          </div>
+          {rank_html}
         </section>
         """
     )
 
-     # Defining metrics to display
+    # Defining metrics to display
     # - Carte Association : anneau avec le pourcentage au centre + « Top X % » à côté
     if percentile is not None:
         compat_html = (f'<span class="mfp-compat"><span class="mfp-ring-wrap">'
@@ -405,7 +340,7 @@ with right_col:
         # - En dessous, en petit : score exotique = compatibilité chimique - familiarité dans les recettes (-100 à +100)
         detail = (f'<small>Score exotique {exotic["exotic_score"]:+.0f}</small>'
                   if exotic["exotic_score"] is not None else "")
-        # - Icône 🍽️ dans un rond (même taille que l'anneau de compatibilité) + pastille et score à droite
+        # - Icône 🍽️ (même taille que l'anneau de compatibilité) + pastille et score à droite
         style_html = (f'<span class="mfp-style"><span class="mfp-style-icon">🍽️</span>'
                       f'<span><span class="mfp-badge {badge_class}" title="{esc(exotic["description"])}">'
                       f'{esc(recipes)}</span>{detail}</span></span>')
@@ -441,13 +376,6 @@ with right_col:
             chips = "".join(f"<span>{esc(m)}</span>" for m in shared_mol[:6])
             rows += f'<div class="mfp-notes"><b>Molécules communes</b>{chips}</div>'
         st.html(f'<section class="mfp-why"><p class="mfp-why-title">Pourquoi ça marche ?</p>{rows}</section>')
-
-    # - Toast et ballons uniquement quand le couple change (pas à chaque rerun)
-    if ready and st.session_state.get("last_pair") != (x, y):
-        st.session_state["last_pair"] = (x, y)
-        #st.toast(reaction, icon="🔥" if is_bold else "🎻")
-        #if percentile is not None and percentile >= 95:
-            #st.balloons()
 
     # - Légende commune, intégrée à l'en-tête de chaque carte
     legend = (f'<span class="mfp-legend"><span><i class="dx"></i>{esc(fx)}</span>'
