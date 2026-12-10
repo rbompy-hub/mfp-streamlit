@@ -60,6 +60,24 @@ FR_TIERS = {
     "Contrasting / Low Overlap": ("Faible", 1),
 }
 
+# - Descripteurs retirés de l'affichage (radar + « Pourquoi ça marche ? »)
+EXCLUDED_DESCRIPTORS = {
+    "urine", "urine de chat", "pipi de chat", "sueur", "de sueur", "fécal", "pieds",
+    "cadavérique", "putride", "pourri", "en décomposition", "chou en décomposition",
+    "mouffette", "de souris", "chat", "sanguin", "insecte écrasé",
+    "sale", "répulsif", "désagréable", "écœurant", "puant", "rance",
+    "moisissure", "moisi", "odeur de moisi", "mildiou", "renfermé", "odeur de renfermé",
+    "acétone", "plastique", "caoutchouteux", "solvant", "goudron", "goudronneux",
+    "créosote", "crésol", "toluène", "styrène", "naphtaline", "boule de naphtaline",
+    "naphtalique", "naphtalène", "naphtyle", "nitrile", "pyridine", "ammoniac",
+    "ammoniacal", "amine", "acrylate", "acrylique", "chimique", "médicament",
+    "térébenthine", "essence de térébenthine", "allumettes", "oxyde de diphényle",
+    "poussière", "poussiéreux", "métallique", "médical", "médicinal", "civette", "castoréum",
+    "inodore", "autres", "faible", "fade", "plat", "fort", "très fort", "léger", "très léger", "lourd",
+    "ténu", "profond", "très doux", "de haricot", "de bœuf", "de pain", "de camphre", "de poisson",
+    "de racine", "de rhum", "de sève", "de graine", "de vin",
+    }
+
 def fr(name, table):
     # - Renvoie la traduction si elle existe, sinon le nom d'origine
     return table.get(name, name)
@@ -267,7 +285,8 @@ with right_col:
         quadrant = exotic["quadrant"] if exotic else None
 
         # Plug 5: graphs for both selected ingredients (x and y)
-        radars = call_api("/radars", ingredient_1=x, ingredient_2=y) if ready else None
+        # - n_desc=20 : on demande plus de descripteurs qu'affichés, pour pouvoir retirer les exclus
+        radars = call_api("/radars", ingredient_1=x, ingredient_2=y, n_desc=20) if ready else None
 
     # - Quadrant de l'API -> classe CSS du badge (.classique / .audacieuse ; sans classe = couleur neutre)
     QUADRANT_CLASS = {
@@ -278,9 +297,11 @@ with right_col:
     }
     badge_class = QUADRANT_CLASS.get(quadrant, "")
 
-    # Defining descriptors radar's parameters
+     # Defining descriptors radar's parameters
     # - Listes vides tant que le couple n'est pas choisi : make_radar dessine alors un radar vide
-    desc_radar = radars["desc_radar"] if radars else []
+    # - On retire les descripteurs exclus, puis on garde les 6 plus importants (l'API les trie déjà)
+    desc_radar = [i for i in radars["desc_radar"]
+                  if i["descriptor"] not in EXCLUDED_DESCRIPTORS][:6] if radars else []
     desc_rad_dimensions = [fr(i["descriptor"], FR_DESCRIPTORS) for i in desc_radar]
     profile_desc_x = [i[x] for i in desc_radar]
     profile_desc_y = [i[y] for i in desc_radar]
