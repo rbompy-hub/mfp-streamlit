@@ -23,17 +23,18 @@ st.set_page_config(page_title="Molecular Food Pairing", page_icon=str(LOGO_PATH)
 st.html(f"<style>{(APP_DIR / 'assets' / 'style.css').read_text(encoding='utf-8')}</style>")
 
 # - En-tête : logo + nom de l'app à gauche, accroche à droite
-st.html(
-    f"""
-    <header class="mfp-head">
-      <div class="mfp-brandline">
-        <img class="mfp-logo" src="data:image/png;base64,{LOGO_B64}" alt="Molecular Food Pairing">
-        <p class="mfp-brand"><span>Molecular</span> Food Pairing</p>
-      </div>
-      <p class="mfp-tagline">Les accords d'ingrédients, expliqués par leurs notes aromatiques et leurs molécules communes.</p>
-    </header>
-    """
-)
+with st.container(key="header"):
+    st.html(
+        f"""
+        <header class="mfp-head">
+        <div class="mfp-brandline">
+            <img class="mfp-logo" src="data:image/png;base64,{LOGO_B64}" alt="olecular Food Pairing">
+            <p class="mfp-brand"><span>olecular</span> Food Pairing</p>
+        </div>
+        <p class="mfp-tagline">Les accords d'ingrédients expliqués par leurs notes aromatiques et leurs molécules communes.</p>
+        </header>
+        """
+    )
 
 st.space("small")
 
@@ -203,6 +204,9 @@ with left_col:
         st.html('<p class="mfp-panel-title">Trouver un accord</p>'
                 '<p class="mfp-panel-sub">Choisis un ingrédient, on te propose ses meilleures associations.</p>')
 
+        # - Bouton secondaire, à clé pour l'effet de survol
+        st.button("🎲  Surprends-moi", on_click=surprise_me, key="surprise", width="stretch")
+
         # Plug 1: search bar on all ingredients (no params needed)
         # - On tape quelques lettres : la liste se filtre et propose les ingrédients correspondants
         ingr_data = call_api("/ingredients")
@@ -225,8 +229,6 @@ with left_col:
             horizontal=True,
             captions=["Le plus de molécules communes", "Compatibles mais rares en cuisine"],
         )
-        # - Bouton secondaire, à clé pour l'effet de survol
-        st.button("🎲  Surprends-moi", on_click=surprise_me, key="surprise", width="stretch")
 
         # Displaying buttons with suggested partners
         top_associations = get_partners(x, mode) if x else []
@@ -364,15 +366,14 @@ with right_col:
         icon = "🔥" if is_bold else "🎻"
         pair_html = (f'<p class="mfp-eyebrow">Ton accord</p>'
                      f'<h2 class="mfp-pair"><span class="x">{esc(fx)}</span><span class="and">&amp;</span>'
-                     f'<span class="y">{esc(fy)}</span></h2>'
-                     f'<p class="mfp-reaction">{icon} {esc(reaction)}</p>')
+                     f'<span class="y">{esc(fy)}</span></h2>')
+#                     f'<p class="mfp-reaction">{icon} {esc(reaction)}</p>')
     else:
         pair_html = ('<p class="mfp-eyebrow">Aucun accord sélectionné</p>'
                      '<h2 class="mfp-pair is-empty">Quel ingrédient veux-tu sublimer ?</h2>')
 
     # - À droite du titre : le rang en grand + une rangée de 5 points, celui du partenaire mis en avant
     rank_num = ordinal(rank_n) if rank_n else "—"
-    rank_dots = "".join(f'<i class="{"on" if k + 1 == rank_n else ""}"></i>' for k in range(5))
     st.html(
         f"""
         <section class="mfp-hero">
@@ -380,16 +381,17 @@ with right_col:
           <div class="mfp-rank">
             <span class="mfp-rank-num">{rank_num}</span>
             <span class="mfp-rank-label">sur 5 associations suggérées</span>
-            <div class="mfp-rank-dots">{rank_dots}</div>
           </div>
         </section>
         """
     )
 
      # Defining metrics to display
-    # - Carte compatibilité : petit anneau orange + classement « Top X % »
+    # - Carte Association : anneau avec le pourcentage au centre + « Top X % » à côté
     if percentile is not None:
-        compat_html = (f'<span class="mfp-compat"><span class="mfp-mini-ring" style="--p: {percentile}"></span>'
+        compat_html = (f'<span class="mfp-compat"><span class="mfp-ring-wrap">'
+                       f'<span class="mfp-mini-ring" style="--p: {percentile}"></span>'
+                       f'<span class="mfp-ring-num">{fr_number(percentile)} %</span></span>'
                        f'<span>Top {max(1, 100 - percentile):.0f} %</span></span>')
     else:
         compat_html = "—"
@@ -403,8 +405,10 @@ with right_col:
         # - En dessous, en petit : score exotique = compatibilité chimique - familiarité dans les recettes (-100 à +100)
         detail = (f'<small>Score exotique {exotic["exotic_score"]:+.0f}</small>'
                   if exotic["exotic_score"] is not None else "")
-        style_html = (f'<span class="mfp-badge {badge_class}" title="{esc(exotic["description"])}">'
-                      f'{esc(recipes)}</span>{detail}')
+        # - Icône 🍽️ dans un rond (même taille que l'anneau de compatibilité) + pastille et score à droite
+        style_html = (f'<span class="mfp-style"><span class="mfp-style-icon">🍽️</span>'
+                      f'<span><span class="mfp-badge {badge_class}" title="{esc(exotic["description"])}">'
+                      f'{esc(recipes)}</span>{detail}</span></span>')
 
     # - Pont moléculaire : 4 puces (remplies selon le niveau) + le mot en français
     if compat and compat["tier"] in FR_TIERS:
@@ -419,17 +423,24 @@ with right_col:
     st.html(
         f"""
         <div class="mfp-kpis">
-          <div class="mfp-kpi"><div class="mfp-kpi-label">Compatibilité chimique</div><div class="mfp-kpi-value">{compat_html}</div></div>
+          <div class="mfp-kpi"><div class="mfp-kpi-label">Association</div><div class="mfp-kpi-value">{compat_html}</div></div>
           <div class="mfp-kpi"><div class="mfp-kpi-label">Style</div><div class="mfp-kpi-value">{style_html}</div></div>
           <div class="mfp-kpi"><div class="mfp-kpi-label">Pont moléculaire</div><div class="mfp-kpi-value">{tier}</div></div>
         </div>
         """
     )
 
-    # - Notes aromatiques communes, en étiquettes
-    if ready and shared_desc:
-        chips = "".join(f"<span>{esc(d)}</span>" for d in shared_desc[:6])
-        st.html(f'<div class="mfp-notes"><b>Notes communes</b>{chips}</div>')
+    # - « Pourquoi ça marche ? » : toujours déployé, avant les radars
+    # - Deux lignes d'étiquettes : notes aromatiques communes, puis molécules communes
+    if ready and (shared_desc or shared_mol):
+        rows = ""
+        if shared_desc:
+            chips = "".join(f"<span>{esc(d)}</span>" for d in shared_desc[:6])
+            rows += f'<div class="mfp-notes"><b>Notes communes</b>{chips}</div>'
+        if shared_mol:
+            chips = "".join(f"<span>{esc(m)}</span>" for m in shared_mol[:6])
+            rows += f'<div class="mfp-notes"><b>Molécules communes</b>{chips}</div>'
+        st.html(f'<section class="mfp-why"><p class="mfp-why-title">Pourquoi ça marche ?</p>{rows}</section>')
 
     # - Toast et ballons uniquement quand le couple change (pas à chaque rerun)
     if ready and st.session_state.get("last_pair") != (x, y):
@@ -474,11 +485,3 @@ with right_col:
                     config=PLOTLY_CONFIG,
                     key="radar_mol",
                 )
-
-    # - Explication en langage simple, à partir des éléments communs
-    if ready and len(shared_desc) >= 3:
-        st.space("small")
-        with st.expander("Pourquoi ça marche ?"):
-            st.markdown(f"**{fx}** et **{fy}** partagent des notes *{', '.join(shared_desc[:3])}*.")
-            if shared_mol:
-                st.markdown(f"Leurs molécules communes : *{', '.join(shared_mol[:3])}*.")
