@@ -28,29 +28,41 @@
 .mfp-head {
   display: flex;
   align-items: center;
-  gap: 1rem;
-  padding-bottom: 1.2rem;
+  justify-content: space-between;
+  gap: 2rem;
+  padding-bottom: 1.1rem;
   border-bottom: 1px solid var(--line);
   animation: mfp-in .6s var(--ease) both;
 }
-/* Logo : deux cercles qui se chevauchent, en CSS pur */
-.mfp-logo { display: flex; flex-shrink: 0; }
-.mfp-logo i { width: 30px; height: 30px; border-radius: 50%; opacity: .9; }
-.mfp-logo .c1 { background: var(--x); }
-.mfp-logo .c2 { background: var(--y); margin-left: -11px; }
+.mfp-brandline { display: flex; align-items: center; gap: .85rem; }
+
+/* Logo : hauteur alignée sur le nom de l'app, largeur proportionnelle */
+.mfp-logo {
+  display: block;
+  height: 34px;
+  width: auto;
+  flex-shrink: 0;
+}
+
+/* Nom de l'app : « Molecular » léger et gris, « Food Pairing » gras */
 .mfp-brand {
   font-family: var(--sans);
   font-weight: 800;
-  font-size: 1.35rem;
-  letter-spacing: -.02em;
+  font-size: clamp(1.6rem, 2.4vw, 2.1rem);
+  letter-spacing: -.035em;
+  line-height: 1;
   margin: 0;
-  line-height: 1.1;
 }
+.mfp-brand span { font-weight: 400; color: var(--muted); }
+
+/* Accroche : discrète, alignée à droite, sur une seule ligne */
 .mfp-tagline {
   font-family: var(--sans);
-  font-size: .92rem;
+  font-size: .9rem;
   color: var(--muted);
-  margin: .15rem 0 0;
+  text-align: right;
+  white-space: nowrap;     /* interdit le retour à la ligne */
+  margin: 0;
 }
 
 /* ---------- 3. Panneau de réglages (colonne gauche) ---------- */
@@ -107,16 +119,30 @@
 .mfp-pair {
   font-family: var(--display);
   font-weight: 400;
-  font-size: clamp(2.6rem, 5.4vw, 5rem);
-  line-height: 1;
+  font-size: clamp(2.1rem, 3.8vw, 3.6rem);   /* plus petit : maximum 3.6rem au lieu de 5rem */
+  line-height: 1.02;
   letter-spacing: -.01em;
-  margin: 0 0 .7rem;
+  margin: 0 0 .9rem;
   padding: 0;
+  text-wrap: balance;                         /* répartit les noms longs sur des lignes équilibrées */
   animation: mfp-in .55s var(--ease) both;
+}
+/* Un ingrédient par ligne, précédé d'une pastille de sa couleur */
+.mfp-pair .x, .mfp-pair .y {
+  display: block;
 }
 .mfp-pair .x { color: var(--x); }
 .mfp-pair .y { color: var(--y); }
-.mfp-pair .and { font-style: italic; color: var(--muted); margin: 0 .2em; font-size: .7em; }
+
+/* Le « & » en petit, sur sa propre ligne, aligné avec les noms */
+.mfp-pair .and {
+  display: block;
+  font-size: .45em;
+  font-style: italic;
+  line-height: 1;
+  color: var(--muted);
+  margin: .2em 0 .25em 1.5em;
+}
 .mfp-pair.is-empty { color: var(--muted); font-style: italic; font-size: clamp(2rem, 3.6vw, 3.4rem); }
 .mfp-reaction {
   display: inline-flex;
@@ -190,6 +216,49 @@
   cursor: help;
 }
 
+/* Rang du partenaire : grand chiffre + rangée de 10 points */
+.mfp-rank {
+  display: flex;
+  flex-direction: column;
+  align-self: center;      /* centré verticalement face au bloc des ingrédients */
+  align-items: center;     /* chiffre, libellé et points centrés entre eux */
+  text-align: center;
+  animation: mfp-in .55s .12s var(--ease) both;
+}
+.mfp-rank-num {
+  font-family: var(--display);
+  font-size: 5rem;
+  line-height: .9;
+  color: var(--y);
+}
+.mfp-rank-num sup { font-size: .38em; line-height: 0; }
+.mfp-rank-label { font-size: .8rem; color: var(--muted); margin-top: .4rem; }
+.mfp-rank-dots { display: flex; align-items: center; gap: 6px; margin-top: .8rem; }
+.mfp-rank-dots i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--line);
+}
+.mfp-rank-dots i.on {
+  width: 16px;
+  height: 16px;
+  background: var(--y);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--y) 20%, transparent);
+}
+
+/* Carte compatibilité : petit anneau orange à gauche du pourcentage */
+.mfp-compat { display: flex; align-items: center; gap: .9rem; }
+.mfp-mini-ring {
+  flex-shrink: 0;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: conic-gradient(var(--accent) calc(var(--p) * 1%), var(--line) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
+          mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
+}
+
 /* ---------- 5. Indicateurs ---------- */
 .mfp-kpis {
   display: grid;
@@ -206,13 +275,13 @@
   transition: transform .2s var(--ease), border-color .2s var(--ease);
 }
 .mfp-kpi:hover { transform: translateY(-2px); border-color: color-mix(in srgb, currentColor 22%, transparent); }
-.mfp-kpi dt {
+.mfp-kpi-label {
   font-size: .78rem;
   font-weight: 600;
   color: var(--muted);
   margin: 0 0 .35rem;
 }
-.mfp-kpi dd {
+.mfp-kpi-value {
   font-family: var(--sans);
   font-weight: 800;
   font-size: 1.55rem;
@@ -220,8 +289,8 @@
   line-height: 1.15;
   margin: 0;
 }
-.mfp-kpi dd small {
-  display: block;
+.mfp-kpi-value small {
+  display: block;            /* « Top 37 % » passe sous le chiffre */
   font-weight: 500;
   font-size: .78rem;
   letter-spacing: 0;
@@ -237,6 +306,21 @@
 }
 .mfp-badge.classique { color: var(--y); background: color-mix(in srgb, var(--y) 14%, transparent); }
 .mfp-badge.audacieuse { color: var(--x); background: color-mix(in srgb, var(--x) 14%, transparent); }
+
+/* Puces du pont moléculaire : 4 ronds, remplis en corail selon le niveau */
+.mfp-dots {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: .55rem;
+  vertical-align: middle;
+}
+.mfp-dots i {
+  width: .6rem;
+  height: .6rem;
+  border-radius: 50%;
+  background: var(--line);
+}
+.mfp-dots i.on { background: var(--accent); }
 
 /* Notes communes */
 .mfp-notes {
@@ -303,6 +387,7 @@
 
 /* ---------- 8. Tablette ---------- */
 @media (max-width: 1100px) {
+  .mfp-tagline { display: none; }
   .mfp-gauge { width: 140px; height: 140px; }
   .mfp-gauge-num { font-size: 1.7rem; }
 }
@@ -316,3 +401,5 @@
   .mfp-gauge { width: 130px; height: 130px; }
   .mfp-photos .ph { width: 68px; height: 68px; }
 }
+
+  .mfp-rank { align-items: flex-start; text-align: left; }

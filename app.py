@@ -1,4 +1,5 @@
 # Importing libraries and packages
+import base64
 import html
 import random
 from pathlib import Path
@@ -8,31 +9,33 @@ import streamlit as st
 import plotly.graph_objects as pltgo
 
 
+# - Dossier de l'app et logo (assets/logo.png), encodé pour être intégré au HTML de l'en-tête
+APP_DIR = Path(__file__).parent
+LOGO_PATH = APP_DIR / "assets" / "logo.png"
+LOGO_B64 = base64.b64encode(LOGO_PATH.read_bytes()).decode()
+
 # Page layout
-# - page_icon : icône de l'onglet du navigateur
-st.set_page_config(page_title="Molecular Food Pairing", page_icon="🧪", layout="wide")
+# - page_icon : le logo sert aussi d'icône dans l'onglet du navigateur
+st.set_page_config(page_title="Molecular Food Pairing", page_icon=str(LOGO_PATH), layout="wide")
 
 # - Feuille de style centralisée, injectée avec st.html (méthode recommandée par la doc Streamlit)
 # - Elle ne cible que nos classes .mfp-* et les classes .st-key-* générées par les clés
-APP_DIR = Path(__file__).parent
 st.html(f"<style>{(APP_DIR / 'assets' / 'style.css').read_text(encoding='utf-8')}</style>")
 
-# - En-tête : logo (deux cercles qui se chevauchent = les molécules communes), nom, accroche
+# - En-tête : logo + nom de l'app à gauche, accroche à droite
 st.html(
-    """
+    f"""
     <header class="mfp-head">
-      <div class="mfp-logo" aria-hidden="true"><i class="c1"></i><i class="c2"></i></div>
-        <svg viewBox="0 0 52 34"><circle class="c1" cx="17" cy="17" r="15"/><circle class="c2" cx="35" cy="17" r="15"/></svg>
+      <div class="mfp-brandline">
+        <img class="mfp-logo" src="data:image/png;base64,{LOGO_B64}" alt="Molecular Food Pairing">
+        <p class="mfp-brand"><span>Molecular</span> Food Pairing</p>
       </div>
-      <div>
-        <p class="mfp-brand">Molecular Food Pairing</p>
-        <p class="mfp-tagline">Trouver des accords d'ingrédients à partir de leurs notes aromatiques et molécules communes.</p>
-      </div>
+      <p class="mfp-tagline">Les accords d'ingrédients, expliqués par leurs notes aromatiques et leurs molécules communes.</p>
     </header>
     """
 )
 
-st.space("medium")
+st.space("small")
 
 # Using API URL
 URL = st.secrets["API_URL"]
@@ -47,10 +50,14 @@ CHART_FONT = "Manrope, system-ui, sans-serif"
 
 # - Traductions françaises (à remplir plus tard depuis l'API) : clé = nom anglais, valeur = nom français
 # - Tant qu'un nom n'est pas traduit, c'est le nom anglais qui s'affiche
-FR_CATEGORIES = {}
 FR_INGREDIENTS = {}
 FR_DESCRIPTORS = {}
-
+FR_TIERS = {
+    "Strong Molecular Bridge": ("Fort", 4),
+    "Complementary": ("Bon", 3),
+    "Moderate Overlap": ("Modéré", 2),
+    "Contrasting / Low Overlap": ("Faible", 1),
+}
 
 def fr(name, table):
     # - Renvoie la traduction si elle existe, sinon le nom d'origine
@@ -61,6 +68,9 @@ def fr_number(value, decimals=1):
     # - Format français : virgule décimale (90.8 -> "90,8")
     return f"{value:.{decimals}f}".replace(".", ",")
 
+def ordinal(n):
+    # - Rang en français avec exposant : 1er, 2e, 3e…
+    return "1<sup>er</sup>" if n == 1 else f"{n}<sup>e</sup>"
 
 def esc(text):
     # - Protège les textes insérés dans le HTML (apostrophes, &, <, >)
@@ -159,35 +169,29 @@ MODES = ["Proches", "Exotiques"]
 
 
 def get_partners(ingredient, mode):
-    # - Renvoie la liste des partenaires suggérés (noms) pour un ingrédient et un mode
+    # - Renvoie la liste des 5 partenaires suggérés (noms) pour un ingrédient et un mode
     if mode == "Exotiques":
-        data = call_api("/exotic_pairings", ingredient=ingredient, k=10)
-        return [p["ingredient"] for p in data["exotic_pairings"]] if data else []
+        data = call_api("/exotic_pairings", ingredient=ingredient, k=5)
+        return [p["ingredient"] for p in data["exotic_pairings"]][:5] if data else []
     data = call_api("/top_pairing", ingredient=ingredient)
-    return data["top5"] if data else []
+    return data["top5"][:5] if data else []
 
 
 def surprise_me():
-    # - Bouton "Surprends-moi" : tire au hasard une catégorie, un ingrédient et un partenaire,
+    # - Bouton "Surprends-moi" : tire au hasard un ingrédient et un partenaire,
     # - puis pré-remplit les widgets via st.session_state (exécuté AVANT le rerun)
     # - En mode Exotiques, beaucoup d'ingrédients n'ont aucun accord exotique : on réessaie
-    cat_data = call_api("/categories")
-    if not cat_data:
+    ingr_data = call_api("/ingredients")
+    if not ingr_data or not ingr_data["ingredients"]:
         return
     mode = st.session_state.get("mode", MODES[0])
     for _ in range(15):
-        random_category = random.choice(cat_data["categories"])
-        ingr_data = call_api("/pick_category", category=random_category)
-        if not ingr_data or not ingr_data["ingredients"]:
-            continue
         random_x = random.choice(ingr_data["ingredients"])
         partners = get_partners(random_x, mode)
         if partners:
-            st.session_state["category"] = random_category
-            st.session_state[f"ingredient_{random_category}"] = random_x
+            st.session_state["ingredient"] = random_x
             st.session_state[f"partner_{random_x}_{mode}"] = random.choice(partners)
             return
-
 
 # Generating two columns that take 1/4 and 3/4 of the page's width
 left_col, right_col = st.columns([1, 3], gap="large", vertical_alignment="top")
@@ -197,39 +201,22 @@ with left_col:
     with st.container(key="panel", gap="medium"):
 
         st.html('<p class="mfp-panel-title">Trouver un accord</p>'
-                '<p class="mfp-panel-sub">Choisis un ingrédient, on te propose ses meilleurs partenaires.</p>')
+                '<p class="mfp-panel-sub">Choisis un ingrédient, on te propose ses meilleures associations.</p>')
 
-        # Plug 1: categories of ingredients (no params needed)
-        # - Plus de st.stop() : chaque widget s'affiche toujours, vide tant que l'étape précédente manque
-        cat_data = call_api("/categories")
-        categories = cat_data["categories"] if cat_data else []
-        category = st.selectbox(
-            "Catégorie",
-            categories,
-            index=None,
-            key="category",
-            format_func=lambda c: fr(c, FR_CATEGORIES),
-            placeholder="Choisir une catégorie",
-        )
-
-        # Plug 2: list of ingredients
-        if category:
-            ingr_data = call_api("/pick_category", category=category)
-            ingredients = ingr_data["ingredients"] if ingr_data else []
-        else:
-            ingredients = []
-        # - La clé dépend de la catégorie : changer de catégorie remet l'ingrédient à zéro
+        # Plug 1: search bar on all ingredients (no params needed)
+        # - On tape quelques lettres : la liste se filtre et propose les ingrédients correspondants
+        ingr_data = call_api("/ingredients")
+        ingredients = ingr_data["ingredients"] if ingr_data else []
         x = st.selectbox(
             "Ingrédient",
             ingredients,
             index=None,
-            key=f"ingredient_{category}",
+            key="ingredient",
             format_func=lambda i: fr(i, FR_INGREDIENTS),
-            placeholder="Choisir un ingrédient" if category else "D'abord une catégorie",
-            disabled=category is None,
+            placeholder="🔍 Tape un ingrédient… (ex. tomate)",
         )
 
-        # Plug 3: top 10 paired ingredients (voir MODES)
+        # Plug 2: top 5 paired ingredients (voir MODES)
         mode = st.radio(
             "Type d'accord",
             MODES,
@@ -238,6 +225,8 @@ with left_col:
             horizontal=True,
             captions=["Le plus de molécules communes", "Compatibles mais rares en cuisine"],
         )
+        # - Bouton secondaire, à clé pour l'effet de survol
+        st.button("🎲  Surprends-moi", on_click=surprise_me, key="surprise", width="stretch")
 
         # Displaying buttons with suggested partners
         top_associations = get_partners(x, mode) if x else []
@@ -247,7 +236,7 @@ with left_col:
             if top_associations:
                 # - La clé dépend de x et du mode : une nouvelle liste repart sans sélection
                 y = st.pills(
-                    "Partenaires suggérés",
+                    "Associations suggérées",
                     options=top_associations,
                     selection_mode="single",
                     key=f"partner_{x}_{mode}",
@@ -262,11 +251,8 @@ with left_col:
                 elif x:
                     hint = "Aucun partenaire trouvé pour cet ingrédient."
                 else:
-                    hint = "Les 10 meilleurs partenaires de ton ingrédient apparaîtront ici."
+                    hint = "Les 5 meilleures associations de ton ingrédient apparaîtront ici."
                 st.html(f'<p class="mfp-hint">{hint}</p>')
-
-        # - Bouton secondaire, à clé pour l'effet de survol
-        st.button("🎲  Surprends-moi", on_click=surprise_me, key="surprise", width="stretch")
 
 # - ready = True seulement quand les deux ingrédients sont choisis : tout le reste en dépend
 ready = x is not None and y is not None
@@ -278,17 +264,17 @@ with right_col:
 
     # - Indicateur de chargement pendant les appels API du couple
     with st.spinner("Analyse des molécules…"):
-        # Plug 4: chemical compatibility score of the ingredients pair
+        # Plug 3: chemical compatibility score of the ingredients pair
         # - Sans alpha : l'API utilise les meilleurs paramètres trouvés à l'entraînement
         compat = call_api("/chem_compatibility_score", ingredient_1=x, ingredient_2=y) if ready else None
 
-        # Plug 5: classic or exotic pair
+        # Plug 4: classic or exotic pair
         # - /exotic renvoie : compatibility, familiarity, exotic_score, quadrant, description,
         # - recipes_together, expected_together
         exotic = call_api("/exotic", ingredient_1=x, ingredient_2=y) if ready else None
         quadrant = exotic["quadrant"] if exotic else None
 
-        # Plug 6: graphs for both selected ingredients (x and y)
+        # Plug 5: graphs for both selected ingredients (x and y)
         radars = call_api("/radars", ingredient_1=x, ingredient_2=y) if ready else None
 
     # - Quadrant de l'API -> libellé affiché et classe CSS du badge (.classique / .audacieuse)
@@ -339,7 +325,6 @@ with right_col:
         "Tes invités vont en parler longtemps",
         "Pour les aventuriers du goût",
         "Les experts sont mitigés",
-        "À servir avec un plan B",
         "Cuisine expérimentale...",
         "Mamie s'étouffe",
         "On a frôlé la catastrophe",
@@ -371,11 +356,9 @@ with right_col:
         reactions = pairing_reactions_exotic if is_bold else pairing_reactions_classic
         reaction = random.Random(f"{x}-{y}").choice(reactions)
 
-    # - Résultat principal : le couple en grand à gauche, la jauge de compatibilité à droite
+    # - Résultat principal : le couple en grand à gauche, le rang du partenaire à droite
+    rank_n = top_associations.index(y) + 1 if ready else None
     percentile = compat["percentile"] if compat else None
-    gauge_num = f"{fr_number(percentile)}<small>%</small>" if percentile is not None else "—"
-    gauge_help = (f"Plus compatible chimiquement que {fr_number(percentile)} % des associations possibles."
-                  if percentile is not None else "Disponible une fois l'accord choisi.")
 
     if ready:
         icon = "🔥" if is_bold else "🎻"
@@ -387,43 +370,59 @@ with right_col:
         pair_html = ('<p class="mfp-eyebrow">Aucun accord sélectionné</p>'
                      '<h2 class="mfp-pair is-empty">Quel ingrédient veux-tu sublimer ?</h2>')
 
+    # - À droite du titre : le rang en grand + une rangée de 5 points, celui du partenaire mis en avant
+    rank_num = ordinal(rank_n) if rank_n else "—"
+    rank_dots = "".join(f'<i class="{"on" if k + 1 == rank_n else ""}"></i>' for k in range(5))
     st.html(
         f"""
         <section class="mfp-hero">
           <div>{pair_html}</div>
-          <div class="mfp-gauge" style="--p: {percentile or 0}">
-            <div class="mfp-ring"></div>
-            <div class="mfp-gauge-center">
-              <span class="mfp-gauge-num">{gauge_num}</span>
-              <span class="mfp-gauge-label" title="{esc(gauge_help)}">compatibilité chimique ⓘ</span>
-            </div>
+          <div class="mfp-rank">
+            <span class="mfp-rank-num">{rank_num}</span>
+            <span class="mfp-rank-label">sur 5 associations suggérées</span>
+            <div class="mfp-rank-dots">{rank_dots}</div>
           </div>
         </section>
         """
     )
 
-    # Defining metrics to display
-    # - Trois indicateurs en cartes : rang, style, pont moléculaire
-    rank = f"{top_associations.index(y) + 1}e<small>parmi les partenaires suggérés</small>" if ready else "—"
+     # Defining metrics to display
+    # - Carte compatibilité : petit anneau orange + classement « Top X % »
+    if percentile is not None:
+        compat_html = (f'<span class="mfp-compat"><span class="mfp-mini-ring" style="--p: {percentile}"></span>'
+                       f'<span>Top {max(1, 100 - percentile):.0f} %</span></span>')
+    else:
+        compat_html = "—"
+
     if exotic is None:
         style_html = "—"
     else:
         together = exotic["recipes_together"]
-        detail = f'{together} recette{"s" if together > 1 else ""} ensemble'
-        if exotic["exotic_score"] is not None:
-            # - score exotique = compatibilité chimique - familiarité dans les recettes (-100 à +100)
-            detail += f' · score exotique {exotic["exotic_score"]:+.0f}'
+        # - Pastille : nombre de recettes où les deux ingrédients apparaissent ensemble
+        recipes = f'{together} recette{"s" if together > 1 else ""} en commun'
+        # - En dessous, en petit : score exotique = compatibilité chimique - familiarité dans les recettes (-100 à +100)
+        detail = (f'<small>Score exotique {exotic["exotic_score"]:+.0f}</small>'
+                  if exotic["exotic_score"] is not None else "")
         style_html = (f'<span class="mfp-badge {badge_class}" title="{esc(exotic["description"])}">'
-                      f'{esc(pairing_style)}</span><small>{esc(detail)}</small>')
-    tier = (f"{esc(compat['tier'])}<small>score {fr_number(compat['raw_score'], 2)}</small>"
-            if compat else "—")
+                      f'{esc(recipes)}</span>{detail}')
+
+    # - Pont moléculaire : 4 puces (remplies selon le niveau) + le mot en français
+    if compat and compat["tier"] in FR_TIERS:
+        tier_label, tier_level = FR_TIERS[compat["tier"]]
+        dots = "".join(f'<i class="{"on" if k < tier_level else ""}"></i>' for k in range(4))
+        tier = f'{tier_label}<span class="mfp-dots">{dots}</span>'
+    elif compat:
+        tier = esc(compat["tier"])   # - palier inconnu : affiché tel quel, sans puces
+    else:
+        tier = "—"
+
     st.html(
         f"""
-        <dl class="mfp-kpis">
-          <div class="mfp-kpi"><dt>Rang</dt><dd>{rank}</dd></div>
-          <div class="mfp-kpi"><dt>Style</dt><dd>{style_html}</dd></div>
-          <div class="mfp-kpi"><dt>Pont moléculaire</dt><dd>{tier}</dd></div>
-        </dl>
+        <div class="mfp-kpis">
+          <div class="mfp-kpi"><div class="mfp-kpi-label">Compatibilité chimique</div><div class="mfp-kpi-value">{compat_html}</div></div>
+          <div class="mfp-kpi"><div class="mfp-kpi-label">Style</div><div class="mfp-kpi-value">{style_html}</div></div>
+          <div class="mfp-kpi"><div class="mfp-kpi-label">Pont moléculaire</div><div class="mfp-kpi-value">{tier}</div></div>
+        </div>
         """
     )
 
@@ -435,9 +434,9 @@ with right_col:
     # - Toast et ballons uniquement quand le couple change (pas à chaque rerun)
     if ready and st.session_state.get("last_pair") != (x, y):
         st.session_state["last_pair"] = (x, y)
-        st.toast(reaction, icon="🔥" if is_bold else "🎻")
-        if percentile is not None and percentile >= 95:
-            st.balloons()
+        #st.toast(reaction, icon="🔥" if is_bold else "🎻")
+        #if percentile is not None and percentile >= 95:
+            #st.balloons()
 
     # - Légende commune, intégrée à l'en-tête de chaque carte
     legend = (f'<span class="mfp-legend"><span><i class="dx"></i>{esc(fx)}</span>'
@@ -483,303 +482,3 @@ with right_col:
             st.markdown(f"**{fx}** et **{fy}** partagent des notes *{', '.join(shared_desc[:3])}*.")
             if shared_mol:
                 st.markdown(f"Leurs molécules communes : *{', '.join(shared_mol[:3])}*.")
-
-
-# # Importing libraries and packages
-# import streamlit as st
-# import random
-# import requests
-# import plotly.graph_objects as pltgo
-
-
-# # Page layout
-# st.set_page_config(page_title="Molecular Food Pairing", layout="wide")
-# # Diminishing the space at the top of the landing page (HTML format)
-# st.markdown(
-#     """
-#     <style>
-#     .block-container {padding-top: 2.5rem;}
-#     [data-testid="stButtonGroup"] > div {flex-wrap: wrap; overflow-x: visible;}
-#     </style>
-#     """,
-#     unsafe_allow_html=True,
-# )
-
-# st.title("Molecular Food pairing", text_alignment="center")
-# st.markdown("Find food associations based on their shared flavor notes and molecules",
-#             text_alignment="center")
-
-# # Using API URL
-# URL = st.secrets["API_URL"]
-
-# # Generating two columns that take 1/4 and 3/4 of the page's width
-# left_col, right_col = st.columns([1, 3], gap="large", vertical_alignment="center")
-
-# with left_col:
-#     # Plug 1: categories of ingredients (no params needed)
-#     cat_response = requests.get(url=URL + "/categories")
-#     categories = cat_response.json()["categories"]
-#     category = st.selectbox("Category", categories, index=None)
-#     if category is None:
-#         st.stop()
-
-#     # Plug 2: list of ingredients
-#     ingr_api_params = dict(category=category)
-#     ingr_response = requests.get(url=URL + "/pick_category", params=ingr_api_params)
-#     ingredients = ingr_response.json()["ingredients"]
-#     x = st.selectbox("Ingredient", ingredients, index=None)
-#     if x is None:
-#         st.stop()
-
-#     # Plug 3: top 10 paired ingredients
-#     alpha_labels = {0.2: "Shy", 0.8: "Very"}
-#     alpha_values = [0.2, 0.5, 0.8]
-
-#     def creativity_format(val):
-#         return alpha_labels.get(val, "")
-
-#     # Defining alpha slider that will compute weights of mols against weights of desc
-#     alpha = st.select_slider(
-#         label="How adventurous do you feel?",
-#         options=alpha_values,
-#         format_func=creativity_format,
-#         value=0.5,
-#     )
-
-#     # Displaying buttons with top associated ingredients
-#     pairing_api_params = dict(ingredient=x, alpha=alpha)
-#     pairing_response = requests.get(url=URL + "/top_pairing", params=pairing_api_params)
-#     top_associations = pairing_response.json()["top5"]
-#     y = st.pills("Top associations", options=top_associations, selection_mode="single")
-#     if y is None:
-#         st.stop()
-
-#     # Plug 4: chemical compatibility score of the ingredients pair
-#     compat_api_params = dict(ingredient_1=x, ingredient_2=y, alpha=alpha)
-#     compat_response = requests.get(url=URL + "/chem_compatibility_score", params=compat_api_params)
-#     compat = compat_response.json()
-
-#     # Plug 5: classic or exotic pair (NPMI > 0 : classic, < 0 : exotic)
-#     exotic_api_params = dict(ingredient_1=x, ingredient_2=y)
-#     exotic_response = requests.get(url=URL + "/exotic", params=exotic_api_params)
-#     npmi_score = exotic_response.json()["npmi_score"]
-#     pairing_style = "Classic pairing 🎻" if npmi_score > 0 else "Exotic pairing 🔥"
-
-# with right_col:
-
-#     # Defining metrics to display
-#     col1, col2, col3 = st.columns([2, 2, 2], gap="small", vertical_alignment="center")
-
-#     # Metric 1 : chemical compatibility (percentile, raw score and tier)
-#     with col1:
-#         if compat_response.status_code == 200:
-#             st.metric(
-#                 "Chemical compatibility",
-#                 f"{compat["percentile"]}%",
-#                 help=f"This pair is more chemically compatible than {compat['percentile']}% of all ingredient pairs."
-#                 )
-#             st.caption(f"{compat['tier']} ({compat['raw_score']:.2f})")
-#         else:
-#             st.metric("Chemical compatibility", "N/A")
-
-#     # Metric 2 : rank of the chosen ingredient amongst top pairings
-#     with col2:
-#         st.metric("Pairing rank", f"{top_associations.index(y) + 1}/10")
-
-#     # Metric 3 : classic or exotic pair
-#     with col3:
-#         st.metric(
-#             "Pairing style",
-#             pairing_style,
-#             help=f"An exotic pairing does not appear often in our recipes database."
-#             )
-
-#     pairing_reactions_classic = [
-#         "Miam miam !",
-#         "Un couple idéal",
-#         "Mamie approuve",
-#         "Valeur sûre, quoique...",
-#         "On en reprendrait bien",
-#         "Vu et revu",
-#         "Un duo intemporel",
-#         "On ne change pas une équipe qui gagne",
-#         "Tout droit sorti d'un livre de recettes",
-#         "Les classiques ne meurent jamais",
-#         "Tes invités se sentiront comme à la maison",
-#         "Validé par le chef",
-#         "Testé, approuvé, délicieux",
-#         "Pas de surprise, que du plaisir",
-#         "Ça plaira à tout le monde",
-#         "Difficile de se tromper",
-#         "Ils étaient faits l'un pour l'autre",
-#         "Un mariage de raison... et de saveurs",
-#         "Comme au bon vieux temps",
-#         "La tradition a du bon",
-#     ]
-
-#     pairing_reactions_exotic = [
-#         "À consommer avec modération",
-#         "Drôle de choix...",
-#         "Tu aimes prendre des risques",
-#         "Osé… mais pourquoi pas ?",
-#         "Ça va pas la tête ?",
-#         "Le coup de foudre inattendu",
-#         "Audacieux",
-#         "Le chef a bu ?",
-#         "On ne juge pas...",
-#         "Bizarre, mais intéressant",
-#         "Tes invités vont en parler longtemps",
-#         "Pour les aventuriers du goût",
-#         "Les experts sont mitigés",
-#         "À servir avec un plan B",
-#         "Cuisine expérimentale...",
-#         "Mamie s'étouffe",
-#         "On a frôlé la catastrophe",
-#         "Tes papilles ne l'ont pas vu venir",
-#         "Hors des sentiers battus",
-#     ]
-
-#     pairing_reactions_classic = [
-#         "Yum yum!",
-#         "A perfect match",
-#         "Grandma approves",
-#         "A safe bet... or is it?",
-#         "We'll have seconds",
-#         "Seen it all before",
-#         "A timeless duo",
-#         "Never change a winning team",
-#         "Straight out of a cookbook",
-#         "Classics never die",
-#         "Your guests will feel right at home",
-#         "Chef's seal of approval",
-#         "Tried, tested, delicious",
-#         "No surprises, just pleasure",
-#         "A crowd-pleaser",
-#         "Hard to go wrong",
-#         "Made for each other",
-#         "A marriage of convenience... and flavours",
-#         "Just like the good old days",
-#         "Tradition has its perks",
-#     ]
-
-#     pairing_reactions_exotic = [
-#         "Enjoy responsibly",
-#         "Funny choice...",
-#         "You like living dangerously",
-#         "Bold... but why not?",
-#         "Have you lost your mind?",
-#         "Unexpected love at first bite",
-#         "Daring",
-#         "Has the chef been drinking?",
-#         "No judgment...",
-#         "Weird, but intriguing",
-#         "Your guests will talk about this for years",
-#         "For flavour adventurers",
-#         "The experts are divided",
-#         "Serve with a plan B",
-#         "Experimental cooking...",
-#         "Grandma is choking",
-#         "That was a close call",
-#         "Your taste buds never saw it coming",
-#         "Off the beaten track",
-#     ]
-
-#     reaction_classic = random.choice(pairing_reactions_classic)
-#     reaction_exotic = random.choice(pairing_reactions_exotic)
-#     reaction = reaction_classic if npmi_score > 0 else reaction_exotic
-
-#     st.subheader(f"{x} & {y}\n {reaction}", text_alignment="center")
-
-#     # Plug 5: graphs for both selected ingredients (x and y)
-#     radars_params = {"ingredient_1": x, "ingredient_2": y}
-#     radar_response = requests.get(url=URL + "/radars", params=radars_params)
-#     radars = radar_response.json()
-
-#     # Defining descriptors radar's parameters
-#     desc_radar = radars["desc_radar"]
-#     desc_rad_dimensions = [i["descriptor"] for i in desc_radar]
-#     profile_desc_x = [i[x] for i in desc_radar]
-#     profile_desc_y = [i[y] for i in desc_radar]
-
-#     # Defining molecules radar's parameters
-#     mol_radar = radars["mol_radar"]
-#     mol_rad_dimensions = [i["pub_chem_id"] for i in mol_radar]
-#     profile_mol_x = [i[x] for i in mol_radar]
-#     profile_mol_y = [i[y] for i in mol_radar]
-
-#     y_color = "#1F77B4"
-#     x_color = "#C44536"
-
-
-# left_col2, right_col2 = st.columns([2, 2], gap="large")
-
-# with left_col2:
-#     # Counting only descriptors shared by both ingredients (value > 0 for x AND y)
-#     if sum(1 for i in desc_radar if i[x] > 0 and i[y] > 0) < 3:
-#         # Avoiding lack of data error message by programming a message
-#         st.info("Not enough shared descriptors to compare these two ingredients.")
-#     # Displaying the descriptors radar
-#     else:
-#         radar_desc = pltgo.Figure()
-#         radar_desc.add_trace(pltgo.Scatterpolar(
-#             r=profile_desc_x + [profile_desc_x[0]],
-#             theta=desc_rad_dimensions + [desc_rad_dimensions[0]],
-#             fill="toself",
-#             name=x,
-#             line_color=x_color
-#         ))
-#         radar_desc.add_trace(pltgo.Scatterpolar(
-#             r=profile_desc_y + [profile_desc_y[0]],
-#             theta=desc_rad_dimensions + [desc_rad_dimensions[0]],
-#             fill="toself",
-#             name=y,
-#             line_color=y_color
-#         ))
-#         radar_desc.update_layout(
-#             height=500,
-#             font=dict(size=14),
-#             legend=dict(font=dict(size=16)),
-#             polar=dict(
-#                 radialaxis=dict(visible=True, tickfont=dict(size=12)),
-#                 angularaxis=dict(tickfont=dict(size=16)),             ),
-#             showlegend=True,
-#             margin=dict(l=80, r=80, t=80, b=80),
-#         )
-
-#         st.plotly_chart(radar_desc, width="stretch")
-
-# with right_col2:
-#     # Counting only molecules shared by both ingredients (value > 0 for x AND y)
-#     if sum(1 for i in mol_radar if i[x] > 0 and i[y] > 0) < 3:
-#         # Avoiding lack of data error message by programming a message
-#         st.info("Not enough shared molecules to compare these two ingredients.")
-#     # Displaying the molecules radar
-#     else:
-#         radar_mol = pltgo.Figure()
-#         radar_mol.add_trace(pltgo.Scatterpolar(
-#             r=profile_mol_x + [profile_mol_x[0]],
-#             theta=mol_rad_dimensions + [mol_rad_dimensions[0]],
-#             fill="toself",
-#             name=x,
-#             line_color=x_color
-#         ))
-#         radar_mol.add_trace(pltgo.Scatterpolar(
-#             r=profile_mol_y + [profile_mol_y[0]],
-#             theta=mol_rad_dimensions + [mol_rad_dimensions[0]],
-#             fill="toself",
-#             name=y,
-#             line_color=y_color
-#         ))
-#         radar_mol.update_layout(
-#             height=500,
-#             font=dict(size=14),
-#             legend=dict(font=dict(size=16)),
-#             polar=dict(
-#                 radialaxis=dict(visible=True, tickfont=dict(size=12)),
-#                 angularaxis=dict(tickfont=dict(size=16)),
-#             ),
-#             showlegend=True,
-#             margin=dict(l=80, r=80, t=80, b=80),
-#         )
-
-#         st.plotly_chart(radar_mol, width="stretch")
